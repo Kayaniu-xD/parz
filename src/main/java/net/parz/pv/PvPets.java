@@ -76,11 +76,6 @@ public final class PvPets {
 		return name.isEmpty() ? title(id.replaceFirst("^PET_ITEM_", "")) : name;
 	}
 
-	/** Every kind of pet there is. */
-	public static List<String> types() {
-		return new ArrayList<>(obj(data(), "types").keySet());
-	}
-
 	static String title(String id) {
 		StringBuilder out = new StringBuilder();
 		for (String word : id.toLowerCase(Locale.ROOT).split("_")) {

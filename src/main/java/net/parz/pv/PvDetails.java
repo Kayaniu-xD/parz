@@ -27,7 +27,8 @@ import static net.parz.pv.PvJson.str;
 /** The full data of one SkyBlock profile (the answer of the Hypixel API that SkyPrizm passes on). */
 public record PvDetails(String profileId, List<Profile> profiles, String rank, int rankColor, List<String> socials,
 		double skyblockXp, long firstJoin, double catacombsXp, List<Floor> floors, List<Floor> masterFloors, long secrets,
-		Map<String, int[]> slayerKills, List<Pet> pets, List<Storage> storages) {
+		Map<String, int[]> slayerKills, List<Pet> pets, List<Storage> storages, JsonObject member,
+		Map<String, Integer> communityUpgrades) {
 
 	public record Profile(String id, String name, boolean selected, String mode) {
 	}
@@ -139,10 +140,17 @@ public record PvDetails(String profileId, List<Profile> profiles, String rank, i
 						(int) num(pet, "candyUsed"), str(pet, "skin")));
 			}
 		}
+		Map<String, Integer> community = new HashMap<>();
+		for (JsonElement element : arr(obj(chosen, "community_upgrades"), "upgrade_states")) {
+			if (element.isJsonObject()) {
+				JsonObject upgrade = element.getAsJsonObject();
+				community.merge(str(upgrade, "upgrade"), (int) num(upgrade, "tier"), Math::max);
+			}
+		}
 		return new PvDetails(str(chosen, "profile_id"), profiles, rank, color, socials,
 				num(obj(member, "leveling"), "experience"), (long) num(obj(member, "profile"), "first_join"),
 				num(normal, "experience"), floors(normal, 0), floors(obj(types, "master_catacombs"), 1), (long) num(dungeons, "secrets"),
-				kills, pets, storages(member));
+				kills, pets, storages(member), member, community);
 	}
 
 	private static String plain(String id) {

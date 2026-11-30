@@ -88,6 +88,11 @@ top right looks up the next name. Click **Profile** under the name to switch bet
 
 - **Overview**: player model (turn it with the mouse), rank, SkyBlock level, net worth, game stage, magical power,
   Catacombs level, skill average, secrets, age of the profile and social links.
+- **Analysis**: the Profile Analysis of the website: overall completion, game stage and reference, and the completion of
+  Skills, Slayers, Dungeons, Pets, Accessories, Powers, Mining, Fishing, Crimson Isle, Essence Shop, Harp Songs,
+  Abiphone Contacts, Consumable Items, Objectives and General Tasks, with a spider chart. The areas are weighted with
+  the rules of the website. Not included yet: Slaying Tasks, Foraging, Farming, The Rift, Museum, Bestiary,
+  Collections, Minions and Event Tasks.
 - **Skills**: every skill with its level, XP and progress, and the skill average.
 - **Inventory**: inventory, armor, equipment, wardrobe, ender chest, backpacks, accessory bag, vault and bags, with the
   items and tooltips as in the game, and a search over everything.

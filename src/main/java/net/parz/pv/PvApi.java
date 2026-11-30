@@ -85,6 +85,19 @@ public final class PvApi {
 		});
 	}
 
+	/** What the Profile Analysis compares a player with; the website's own assumption if it cannot be asked. */
+	public static CompletableFuture<PvAnalysis.Reference> reference() {
+		return cached("reference", () -> send(request("/profile-analysis-reference").GET(), "", json -> {
+			JsonObject reference = PvJson.obj(json, "reference");
+			PvAnalysis.Reference fallback = PvAnalysis.Reference.FALLBACK;
+			double level = PvJson.num(reference, "skyblockLevel");
+			double power = PvJson.num(reference, "magicalPower");
+			int souls = (int) PvJson.num(reference, "fairySouls");
+			return new PvAnalysis.Reference(level > 0 ? level : fallback.skyblockLevel(),
+					power > 0 ? power : fallback.magicalPower(), souls > 0 ? souls : fallback.fairySouls());
+		}));
+	}
+
 	@SuppressWarnings("unchecked")
 	private static synchronized <T> CompletableFuture<T> cached(String key, java.util.function.Supplier<CompletableFuture<T>> load) {
 		long now = System.currentTimeMillis();
