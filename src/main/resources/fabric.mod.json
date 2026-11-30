@@ -7,6 +7,14 @@
 	"authors": [
 		"Pay2Loze"
 	],
+	"contributors": [
+		{
+			"name": "SkyPrizm (profile viewer)",
+			"contact": {
+				"homepage": "https://skyprizm.com/"
+			}
+		}
+	],
 	"contact": {},
 	"license": "All-Rights-Reserved",
 	"environment": "client",

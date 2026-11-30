@@ -215,6 +215,10 @@ The vanilla `/pets` chest menu is shown as a book (it can be switched off in the
 
 ## Credits and licenses
 
+- [SkyPrizm](https://skyprizm.com/): the profile viewer (`/pz pv`) is modeled on this website and shows its data, with
+  the permission of its owner.
+- The pet data of the profile viewer comes from the item repository of
+  [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT license, included in the jar).
 - The list of pets comes from the [Hypixel SkyBlock wiki](https://hypixel-skyblock.fandom.com/).
 - The skins and their pictures come from the item repository of
   [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT license, included in the jar).
