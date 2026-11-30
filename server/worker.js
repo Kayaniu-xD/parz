@@ -8,8 +8,10 @@
 //                      pieces (by the ID of the item), kept 30 days; without any entry the player's looks are deleted
 //   GET  /looks       -> {"players": [{"uuid", "name", "v", "t"}]}   whose looks there are, v changes with them
 //   GET  /looks/<uuid> -> {"items": {...}, "armor": {...}}
-//   GET  /key         -> {"number": 1, "fingerprint": "<SHA-256>"}   which key unlocks the mod right now; both values
-//                      are set in wrangler.toml by "gradlew newKey"
+//   GET  /key         -> {"number": 1, "fingerprint": "<SHA-256>"}   which key unlocks the mod right now: the newer one
+//                      of wrangler.toml (written by "gradlew newKey") and of the storage (written by POST /key)
+//   POST /key         {"fingerprint", "nonce"}   a new key, made in the game with /pz newkey; only for the Minecraft
+//                      account ADMIN_NAME, which Mojang has to confirm
 //
 // The mod registers itself every 3 minutes while you are in a world (and at once when you change your name
 // format or armor) and reads the list every minute. The Worker keeps the list in memory for 30 seconds, so it does
@@ -167,6 +169,76 @@ async function readLookList(env) {
 	return JSON.stringify({ players });
 }
 
+// ---- the key of the mod --------------------------------------------------------------------
+
+const answerKey = (status, body) => new Response(JSON.stringify(body), {
+	status,
+	headers: { "content-type": "application/json", "cache-control": "no-store" }
+});
+
+async function currentKey(env) {
+	const set = { number: Number(env.KEY_NUMBER), fingerprint: env.KEY_FINGERPRINT };
+	const made = await env.USERS.get("key:current", { type: "json", cacheTtl: 60 });
+	return made && made.number > set.number ? made : set;
+}
+
+async function sha1(text) {
+	const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Anybody can send this request, and a name in it would prove nothing. What counts is Mojang: before the game sends
+// the request, it "joins" at Mojang with a server ID made from the two values, which needs the login of the account
+// (the same step as joining any online server). Here Mojang is asked whether the account ADMIN_NAME did exactly that.
+async function makeKey(request, env) {
+	let body;
+	try {
+		body = await request.json();
+	} catch (e) {
+		return answerKey(400, { error: "bad request" });
+	}
+	const fingerprint = String((body && body.fingerprint) || "");
+	const nonce = String((body && body.nonce) || "");
+	const admin = String(env.ADMIN_NAME || "");
+	if (!/^[0-9a-f]{64}$/.test(fingerprint) || !/^[0-9a-f]{32}$/.test(nonce) || !admin) {
+		return answerKey(400, { error: "bad request" });
+	}
+	const serverId = await sha1(`parz-newkey:${fingerprint}:${nonce}`);
+	let mojang;
+	try {
+		mojang = await fetch("https://sessionserver.mojang.com/session/minecraft/hasJoined?username="
+			+ `${encodeURIComponent(admin)}&serverId=${serverId}`, { headers: { "user-agent": "ParzRegistry" } });
+	} catch (e) {
+		return answerKey(502, { error: "Mojang can't be reached by the registry. Try again." });
+	}
+	if (mojang.status === 204) {
+		return answerKey(403, { error: `Mojang does not confirm that you are ${admin}.` });
+	}
+	if (mojang.status !== 200) {
+		return answerKey(502, { error: `Mojang answered the registry's check with ${mojang.status}. Try again.` });
+	}
+	let profile = null;
+	try {
+		profile = await mojang.json();
+	} catch (e) {
+		// handled below
+	}
+	if (!profile || typeof profile.id !== "string" || String(profile.name).toLowerCase() !== admin.toLowerCase()) {
+		return answerKey(403, { error: `Mojang does not confirm that you are ${admin}.` });
+	}
+	// the account that did this first stays the only one, also if its name belongs to somebody else one day
+	const owner = await env.USERS.get("key:owner");
+	if (owner && owner !== profile.id) {
+		return answerKey(403, { error: "This is not the account that owns the key." });
+	}
+	if (!owner) {
+		await env.USERS.put("key:owner", profile.id);
+	}
+	const number = Math.max(Math.floor(Date.now() / 1000), (await currentKey(env)).number + 1);
+	await env.USERS.put("key:current", JSON.stringify({ number, fingerprint }));
+	return answerKey(200, { number, fingerprint });
+}
+
 const json = (body) => new Response(body, {
 	headers: { "content-type": "application/json", "cache-control": "public, max-age=30" }
 });
@@ -175,11 +247,11 @@ export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
 
-		// never cached: an old key has to stop working as soon as a new one is announced
 		if (url.pathname === "/key" && request.method === "GET") {
-			return new Response(JSON.stringify({ number: Number(env.KEY_NUMBER), fingerprint: env.KEY_FINGERPRINT }), {
-				headers: { "content-type": "application/json", "cache-control": "no-store" }
-			});
+			return answerKey(200, await currentKey(env));
+		}
+		if (url.pathname === "/key" && request.method === "POST") {
+			return makeKey(request, env);
 		}
 
 		if (url.pathname === "/looks" && request.method === "POST") {

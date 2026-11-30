@@ -10,5 +10,7 @@ id = "eedd744cb93245409091eb4fc7c8df2c"
 
 # the key that unlocks the mod right now (its number and fingerprint, never the key); written by "gradlew newKey"
 [vars]
+# the Minecraft account that may make a new key in the game (/pz newkey); Mojang has to confirm it
+ADMIN_NAME = "Pay2Loze"
 KEY_NUMBER = "1"
 KEY_FINGERPRINT = "d9b78c419eb506a4b1c7d1a51288755f8b56895a8efadc0e28a52475cf8c629d"

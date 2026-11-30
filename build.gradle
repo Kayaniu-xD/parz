@@ -393,11 +393,12 @@ if (!mcVariant) {
 			def numberLine = /(?m)^KEY_NUMBER = "(\d+)"/
 			def fingerprintLine = /(?m)^KEY_FINGERPRINT = "[0-9a-f]*"/
 			def found = settings =~ numberLine
-			if (!found.find() || !(settings =~ fingerprintLine).find() || !(source =~ /int NUMBER = \d+;/).find()
+			if (!found.find() || !(settings =~ fingerprintLine).find() || !(source =~ /long NUMBER = \d+L?;/).find()
 					|| !(source =~ /FINGERPRINT = "[0-9a-f]{64}";/).find()) {
 				throw new GradleException('No new key: the lines of the key were not found in License.java and wrangler.toml')
 			}
-			def number = found.group(1).toInteger() + 1
+			// the time it was made: higher than every key made before, here or in the game
+			def number = Math.max(System.currentTimeMillis().intdiv(1000L), found.group(1).toLong() + 1)
 
 			// letters and digits that can't be mixed up (no I, O, 0, 1): 20 of 32 = 100 bits
 			def alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -427,7 +428,7 @@ if (!mcVariant) {
 							+ out.readLines().takeRight(8).join('\n'))
 				}
 			}
-			license.setText(source.replaceFirst(/int NUMBER = \d+;/, "int NUMBER = ${number};")
+			license.setText(source.replaceFirst(/long NUMBER = \d+L?;/, "long NUMBER = ${number}L;")
 					.replaceFirst(/FINGERPRINT = "[0-9a-f]{64}";/, "FINGERPRINT = \"${fingerprint}\";"), 'UTF-8')
 			def keep = new File((project.findProperty('keyFile') ?: "${System.getProperty('user.home')}/parz-key.txt").toString())
 			keep.setText(key + System.lineSeparator(), 'UTF-8')

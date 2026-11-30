@@ -12,7 +12,9 @@ Minecraft instance; the key is saved in `config/parz-key.txt`. While Parz is loc
 sent to the registry or to SkyPrizm (Parz only asks which key is current), and only `/pz key`, `/pz help` and
 `/pz update` work.
 
-Only one key works at a time. To replace it, run `new-key.bat` in this folder (or `gradlew newKey` and then
+Only one key works at a time. The owner (the Minecraft account Pay2Loze) can replace it in the game with
+`/pz newkey`: the new key is shown in the chat, and the old one stops working. Mojang has to confirm the account, so a
+custom or faked name is not enough. Without the game it works too: run `new-key.bat` in this folder (or `gradlew newKey` and then
 `gradlew build`): it makes a new key, tells the registry and releases a new version. Every Parz asks the registry at the
 start and every 5 minutes, so the old key stops working for everybody and the new one has to be entered. The new key is
 shown and saved in `parz-key.txt` in your user folder, never in the repository.

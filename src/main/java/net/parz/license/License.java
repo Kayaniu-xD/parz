@@ -28,10 +28,10 @@ import java.util.concurrent.TimeUnit;
  * The key that unlocks the mod. Without it every feature is off; only /pz key, /pz help and the updates work. The key
  * is entered once and kept in config/parz-key.txt, which is read again at every start.
  * <p>
- * Only one key is right at a time. {@code gradlew newKey} makes a new one and announces it on the registry; every
- * running mod asks there which key is current (at the start, every few minutes and before a key is accepted), so the
- * old key stops working for everybody. The number counts the keys: the highest one a mod has heard of wins, whether it
- * came with the mod or from the registry, and it is remembered in config/parz-key-check.txt for times without a
+ * Only one key is right at a time. The owner makes a new one with /pz newkey (see {@link KeyMaker}) or with
+ * {@code gradlew newKey}, which announce it on the registry; every running mod asks there which key is current (at the start, every few minutes and before a key is accepted), so the
+ * old key stops working for everybody. A key's number is the time it was made: the highest one a mod has heard of
+ * wins, whether it came with the mod or from the registry, and it is remembered in config/parz-key-check.txt for times without a
  * connection.
  * <p>
  * The mod and the registry hold only a fingerprint of the key, never the key itself, so it can't be read out of the jar
@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class License {
 	// the next two lines are rewritten by "gradlew newKey": keep their form
-	private static final int NUMBER = 1;
+	private static final long NUMBER = 1L;
 	/** SHA-256 of "parz-key-v1:" and the key without its dashes, in capital letters. */
 	private static final String FINGERPRINT = "d9b78c419eb506a4b1c7d1a51288755f8b56895a8efadc0e28a52475cf8c629d";
 
@@ -53,7 +53,7 @@ public final class License {
 	 */
 	private static String announcement = "https://parz-registry.parzmod.workers.dev/key";
 
-	private static int number = NUMBER;
+	private static long number = NUMBER;
 	private static String fingerprint = FINGERPRINT;
 	/** The key in config/parz-key.txt, empty if there is none. */
 	private static String entered = "";
@@ -87,9 +87,9 @@ public final class License {
 		number = NUMBER;
 		fingerprint = FINGERPRINT;
 		String[] known = read(KNOWN).split("\\s+");
-		if (known.length == 2 && known[0].matches("\\d{1,9}") && known[1].matches("[0-9a-f]{64}")
-				&& Integer.parseInt(known[0]) > number) {
-			number = Integer.parseInt(known[0]);
+		if (known.length == 2 && known[0].matches("\\d{1,18}") && known[1].matches("[0-9a-f]{64}")
+				&& Long.parseLong(known[0]) > number) {
+			number = Long.parseLong(known[0]);
 			fingerprint = known[1];
 		}
 		entered = read(FILE);
@@ -124,7 +124,7 @@ public final class License {
 				if (error == null && response.statusCode() == 200) {
 					try {
 						JsonObject answer = JsonParser.parseString(response.body()).getAsJsonObject();
-						announced(answer.get("number").getAsInt(), answer.get("fingerprint").getAsString());
+						announced(answer.get("number").getAsLong(), answer.get("fingerprint").getAsString());
 					} catch (RuntimeException e) {
 						Debug.log("key", () -> "the registry's answer about the key could not be read: " + e);
 					}
@@ -138,7 +138,7 @@ public final class License {
 	}
 
 	/** The registry named a key. One that is older than a key already known changes nothing. */
-	private static synchronized void announced(int theirs, String theirFingerprint) {
+	private static synchronized void announced(long theirs, String theirFingerprint) {
 		if (theirs < number || !theirFingerprint.matches("[0-9a-f]{64}")
 				|| theirs == number && theirFingerprint.equals(fingerprint)) {
 			return;
@@ -152,6 +152,17 @@ public final class License {
 			ParzClient.LOGGER.info("The key of Parz was changed: the new one has to be entered");
 		}
 		unlocked = now;
+	}
+
+	/** The registry has taken a new key that was made here: it counts at once, and this mod stays unlocked. */
+	static synchronized void made(long theirs, String theirFingerprint, String key) {
+		announced(theirs, theirFingerprint);
+		unlock(key);
+	}
+
+	/** The address of the registry's key. */
+	static synchronized String registry() {
+		return announcement;
 	}
 
 	/** Asks for the current key first, then unlocks with this one if it is right. */
@@ -177,12 +188,16 @@ public final class License {
 		return right(read(FILE));
 	}
 
-	/** Capital and small letters, spaces and dashes don't matter. */
 	private static boolean right(String key) {
+		return MessageDigest.isEqual(HexFormat.of().parseHex(fingerprintOf(key)), HexFormat.of().parseHex(fingerprint));
+	}
+
+	/** The fingerprint of a key; capital and small letters, spaces and dashes don't matter. */
+	static String fingerprintOf(String key) {
 		String plain = key.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
 		try {
-			byte[] hash = MessageDigest.getInstance("SHA-256").digest(("parz-key-v1:" + plain).getBytes(StandardCharsets.UTF_8));
-			return MessageDigest.isEqual(hash, HexFormat.of().parseHex(fingerprint));
+			return HexFormat.of().formatHex(
+					MessageDigest.getInstance("SHA-256").digest(("parz-key-v1:" + plain).getBytes(StandardCharsets.UTF_8)));
 		} catch (NoSuchAlgorithmException e) {
 			throw new IllegalStateException(e); // every Java has SHA-256
 		}

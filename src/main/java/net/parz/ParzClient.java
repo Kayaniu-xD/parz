@@ -158,6 +158,10 @@ public class ParzClient implements ClientModInitializer {
 									})
 									.executes(withKey(context -> openProfile(context.getSource(),
 											com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name"))))))
+					// not behind the key: the owner can make a new one even if the old one is lost
+					.then(ClientCommands.literal("newkey")
+							.executes(context -> newKey(context.getSource(), false))
+							.then(ClientCommands.literal("confirm").executes(context -> newKey(context.getSource(), true))))
 					.then(ClientCommands.literal("key")
 							.executes(context -> {
 								if (License.unlocked()) {
@@ -224,6 +228,57 @@ public class ParzClient implements ClientModInitializer {
 				? net.parz.gui.LockScreen.unlockedMessage()
 				: net.minecraft.network.chat.Component.literal("[Parz] This key is not right.")
 						.withStyle(net.minecraft.ChatFormatting.RED))));
+		return 1;
+	}
+
+	/** /pz newkey [confirm]: only for the owner of Parz; the new key is shown in the chat. */
+	private static int newKey(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean confirmed) {
+		if (!net.parz.license.KeyMaker.allowed()) {
+			source.sendFeedback(net.minecraft.network.chat.Component.literal(
+					"[Parz] Only " + net.parz.license.KeyMaker.owner() + " can make a new key.").withStyle(net.minecraft.ChatFormatting.RED));
+			return 0;
+		}
+		if (!confirmed) {
+			source.sendFeedback(net.minecraft.network.chat.Component.literal(
+							"[Parz] A new key locks everyone who uses the old one, until they enter the new one. ")
+					.withStyle(net.minecraft.ChatFormatting.YELLOW)
+					.append(net.minecraft.network.chat.Component.literal("[Click to make a new key]").withStyle(style -> style
+							.withColor(net.minecraft.ChatFormatting.RED)
+							.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("pz newkey confirm")))));
+			return 1;
+		}
+		source.sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] Making a new key ...")
+				.withStyle(net.minecraft.ChatFormatting.GRAY));
+		net.parz.license.KeyMaker.make().whenComplete((result, error) -> Minecraft.getInstance().execute(() -> {
+			if (error != null) {
+				LOGGER.warn("Could not make a new key", error);
+				source.sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] The new key could not be made.")
+						.withStyle(net.minecraft.ChatFormatting.RED));
+				return;
+			}
+			if (result.problem() != null) {
+				source.sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + result.problem())
+						.withStyle(net.minecraft.ChatFormatting.RED));
+			}
+			if (result.key() == null) {
+				return;
+			}
+			String key = result.key();
+			source.sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] New key: ")
+					.withStyle(net.minecraft.ChatFormatting.GREEN)
+					.append(net.minecraft.network.chat.Component.literal(key).withStyle(style -> style
+							.withColor(net.minecraft.ChatFormatting.AQUA)
+							.withClickEvent(new net.minecraft.network.chat.ClickEvent.CopyToClipboard(key))
+							.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(
+									net.minecraft.network.chat.Component.literal("Click to copy")))))
+					.append(net.minecraft.network.chat.Component.literal("  (click to copy)")
+							.withStyle(net.minecraft.ChatFormatting.GRAY)));
+			if (result.problem() == null) {
+				source.sendFeedback(net.minecraft.network.chat.Component.literal(
+								"[Parz] Save it. The old key stops working for everyone within a few minutes.")
+						.withStyle(net.minecraft.ChatFormatting.GREEN));
+			}
+		}));
 		return 1;
 	}
 
@@ -348,6 +403,9 @@ public class ParzClient implements ClientModInitializer {
 					.withStyle(net.minecraft.ChatFormatting.YELLOW));
 		}
 		java.util.List<String[]> shown = new java.util.ArrayList<>(java.util.Arrays.asList(COMMANDS));
+		if (net.parz.license.KeyMaker.allowed()) {
+			shown.add(new String[]{"pz newkey", "Owner: makes a new key and shows it; the old one stops working for everyone"});
+		}
 		if (Debug.allowed()) {
 			shown.add(new String[]{"pz debug", "Developer: shows everything Parz does in the chat (/pz debug on | off)"});
 		}

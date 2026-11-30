@@ -30,3 +30,7 @@ name, no chat. `GET /users` lists the names that are online right now.
 `GET /key` tells every Parz which key unlocks it right now: a number and the SHA-256 fingerprint of the key, never
 the key itself. `gradlew newKey` (or `new-key.bat` in the folder above) makes a new key, writes both values into
 `wrangler.toml` and deploys the registry; the old key then stops working for everybody.
+
+`POST /key` is how `/pz newkey` makes one in the game. It is only taken if Mojang confirms that the account named in
+`ADMIN_NAME` (wrangler.toml) is logged in on the computer that sends it; the first account that does this is
+remembered (`key:owner` in the storage) and stays the only one. After a change of the account, delete that entry.
