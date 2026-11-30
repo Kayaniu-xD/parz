@@ -44,8 +44,6 @@ final class PvPages {
 	private final Map<String, Integer> loadouts = new HashMap<>();
 	private JsonObject accessoryList;
 	private JsonObject attributeList;
-	/** The prices of the missing accessories, null while they are loading or if they can't be loaded. */
-	private PvMarket.Prices prices;
 	private boolean askedAccessories = false;
 	private boolean askedAttributes = false;
 	private static JsonObject views;
@@ -366,11 +364,7 @@ final class PvPages {
 		if (screen.details == null) {
 			return screen.waiting(g, y);
 		}
-		if (!askedAccessories) {
-			askedAccessories = true;
-			screen.later(PvApi.accessoryList(), answer -> accessoryList = answer);
-			screen.later(PvApi.market(), answer -> prices = answer.prices());
-		}
+		askAccessories();
 		int start = y;
 		JsonObject bag = obj(screen.details.member(), "accessory_bag_storage");
 		List<PvSummary.Accessory> owned = screen.summary.accessories();
@@ -398,9 +392,24 @@ final class PvPages {
 			screen.text(g, "Loading the missing accessories ...", screen.cx, y + 4, PvScreen.DIM);
 			y += 16;
 		} else {
-			groups.addAll(0, missing(owned, accessoryList, prices));
+			groups.addAll(0, missingAccessories());
 		}
 		return screen.groups(g, y, top, groups) - start;
+	}
+
+	private void askAccessories() {
+		if (!askedAccessories) {
+			askedAccessories = true;
+			screen.later(PvApi.accessoryList(), answer -> accessoryList = answer);
+		}
+	}
+
+	/** What is not in the accessory bag yet; empty while the list of all accessories is loading. */
+	List<PvAnalysis.Group> missingAccessories() {
+		askAccessories();
+		PvMarket market = screen.market();
+		return accessoryList == null ? List.of()
+				: missing(screen.summary.accessories(), accessoryList, market == null ? null : market.prices());
 	}
 
 	/** An accessory that can still be got; from is the id of the one in the bag that it upgrades, or null. */
@@ -501,7 +510,7 @@ final class PvPages {
 	}
 
 	/** The color code of an item name of this rarity, as in the game. */
-	private static String rarityCode(String rarity) {
+	static String rarityCode(String rarity) {
 		return switch (rarity) {
 			case "UNCOMMON" -> "§a";
 			case "RARE" -> "§9";
@@ -568,8 +577,10 @@ final class PvPages {
 				tiers += tier;
 				maxed += tier >= steps.size() ? 1 : 0;
 				String name = str(attribute, "name").isEmpty() ? PvPets.title(entry.getKey()) : str(attribute, "name");
+				String shard = str(attribute, "shard"); // what the attribute is made of, sold in the Bazaar
 				entries.add(new PvAnalysis.Entry(name, steps.isEmpty() ? 0 : (double) tier / steps.size(),
-						"T" + tier + "  " + PvScreen.whole(Math.min(have, most)) + "/" + PvScreen.whole(most)));
+						"T" + tier + "  " + PvScreen.whole(Math.min(have, most)) + "/" + PvScreen.whole(most),
+						shard.isEmpty() ? null : shard));
 			}
 			if (entries.isEmpty()) {
 				continue;

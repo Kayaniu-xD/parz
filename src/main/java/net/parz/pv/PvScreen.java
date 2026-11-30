@@ -93,6 +93,10 @@ public final class PvScreen extends Screen {
 	private record Pet(PvDetails.Pet pet, String rarity, PvPets.Level level, String head) {
 	}
 
+	/** A pet that is not in the collection; offer is null if it is not sold or the prices are not there. */
+	private record MissingPet(String type, String rarity, PvMarket.Offer offer) {
+	}
+
 	private final String player;
 	/** The profile that was chosen, or null for the one SkyPrizm shows first. */
 	private final String profile;
@@ -108,6 +112,12 @@ public final class PvScreen extends Screen {
 	private boolean analysisFailed = false;
 	/** The area of the analysis that is shown in full, or null for the overview. */
 	private String area;
+	/** An area shows only what is still open. */
+	private boolean missingOnly = true;
+	/** Where the overview of the analysis was scrolled to when an area was opened. */
+	private double overviewScroll = 0;
+	private PvMarket market;
+	private boolean askedMarket = false;
 	private String problem;
 	private boolean asked = false;
 
@@ -557,7 +567,7 @@ public final class PvScreen extends Screen {
 		}
 		y += tallest + 4;
 
-		y = radar(g, y, analysis.cards().stream().filter(PvAnalysis.Card::available).toList());
+		y = radar(g, y, top, analysis.cards().stream().filter(PvAnalysis.Card::available).toList());
 		return y - start + 2;
 	}
 
@@ -573,10 +583,7 @@ public final class PvScreen extends Screen {
 		String label = card.label().replace("Abiphone Contacts", "Abiphone").replace("Consumable Items", "Consumables");
 		g.text(font, fit(label + ":", width - font.width(value) - 14), x + 6, y, TEXT, true);
 		right(g, value, x + width - 6, y, color);
-		area(x + 2, y - 2, width - 4, PvStyle.LINE, top, () -> {
-			area = card.id();
-			scroll = 0;
-		});
+		area(x + 2, y - 2, width - 4, PvStyle.LINE, top, () -> openArea(card));
 		if (hover) {
 			List<Component> lines = new ArrayList<>();
 			lines.add(Component.literal(card.label()));
@@ -590,6 +597,37 @@ public final class PvScreen extends Screen {
 		}
 	}
 
+	private void openArea(PvAnalysis.Card card) {
+		overviewScroll = scroll;
+		area = card.id();
+		scroll = 0;
+	}
+
+	/** The prices and lists of SkyPrizm, null while they are loading or if they can't be loaded. */
+	PvMarket market() {
+		if (!askedMarket) {
+			askedMarket = true;
+			later(PvApi.market(), answer -> market = answer);
+		}
+		return market;
+	}
+
+	/** The lists of an area; those of the pets and accessories also tell what the missing ones cost. */
+	private List<PvAnalysis.Group> areaGroups(PvAnalysis.Card card) {
+		List<PvAnalysis.Group> groups = new ArrayList<>(card.groups());
+		if (card.id().equals("accessories")) {
+			groups.addAll(pages.missingAccessories());
+		} else if (card.id().equals("pets") && market() != null) {
+			List<PvAnalysis.Entry> entries = new ArrayList<>();
+			for (MissingPet pet : byPrice(missingPets())) {
+				entries.add(new PvAnalysis.Entry(PvPages.rarityCode(pet.rarity()) + PvPets.name(pet.type()), 0,
+						pet.offer() == null ? "Not sold" : compact(pet.offer().price())));
+			}
+			groups.replaceAll(group -> group.title().equals("Missing pets") ? new PvAnalysis.Group(group.title(), entries) : group);
+		}
+		return groups;
+	}
+
 	/** One area in full: its parts and every thing in it. */
 	private int areaPage(GuiGraphicsExtractor g, int y, int top, PvAnalysis.Card card) {
 		int start = y;
@@ -598,7 +636,9 @@ public final class PvScreen extends Screen {
 		g.centeredText(font, "< Back", cx + 20, y + 3, TEXT);
 		area(cx, y, 40, 14, top, () -> {
 			area = null;
-			scroll = 0;
+			scroll = overviewScroll;
+			// the next frame must not cut the place off at the length of the area's page, but measure the overview anew
+			contentHeight = Integer.MAX_VALUE / 2;
 		});
 		g.text(font, card.label(), cx + 46, y + 3, TEXT, true);
 		int target = switch (card.id()) {
@@ -610,7 +650,19 @@ public final class PvScreen extends Screen {
 			default -> -1;
 		};
 		String value = card.available() ? percent(card.completion()) : "No data";
-		right(g, value, cx + cw - (target >= 0 ? 66 : 4), y + 3, GOLD);
+		// from the right: the button of the tab, the one that shows everything or only what is open, the value
+		int edge = cx + cw - (target >= 0 ? 64 : 0);
+		if (card.available()) {
+			int x = edge - 72;
+			PvStyle.box(g, x, y, x + 72, y + 14, hovered(x, y, 72, 14) ? HOVER : BOX);
+			g.centeredText(font, missingOnly ? "Show all" : "Missing only", x + 36, y + 3, TEXT);
+			area(x, y, 72, 14, top, () -> {
+				missingOnly = !missingOnly;
+				scroll = 0;
+			});
+			edge = x - 2;
+		}
+		right(g, value, edge - 4, y + 3, GOLD);
 		if (target >= 0) {
 			int x = cx + cw - 60;
 			PvStyle.box(g, x, y, x + 60, y + 14, hovered(x, y, 60, 14) ? HOVER : BOX);
@@ -635,12 +687,17 @@ public final class PvScreen extends Screen {
 			bar(g, cx + cw - 90, y + 3, 90, metric.value(), metric.value() >= 1 ? GOLD : GREEN);
 			y += 11;
 		}
-		y = groups(g, y, top, card.groups());
+		List<PvAnalysis.Group> groups = areaGroups(card);
+		if (missingOnly && groups.stream().allMatch(group -> group.entries().stream().allMatch(entry -> entry.value() >= 1))) {
+			g.text(font, "Nothing in these lists is missing.", cx, y + 5, GREEN, true);
+			return y + 17 - start;
+		}
+		y = groups(g, y, top, groups, missingOnly);
 		return y - start + 4;
 	}
 
 	/** The spider chart of the areas: the further out a point, the further the player is in that area. */
-	private int radar(GuiGraphicsExtractor g, int y, List<PvAnalysis.Card> cards) {
+	private int radar(GuiGraphicsExtractor g, int y, int top, List<PvAnalysis.Card> cards) {
 		int count = cards.size();
 		if (count < 3) {
 			return y;
@@ -673,19 +730,46 @@ public final class PvScreen extends Screen {
 		for (int i = 0; i < count; i++) {
 			line(g, xs[i], ys[i], xs[(i + 1) % count], ys[(i + 1) % count], AQUA);
 		}
+		String[] names = new String[count];
+		int[] labelX = new int[count];
+		int onLabel = -1;
 		for (int i = 0; i < count; i++) {
-			PvStyle.box(g, (int) xs[i] - 1, (int) ys[i] - 1, (int) xs[i] + 2, (int) ys[i] + 2, 0xFFFFFFFF);
-			double angle = angle(i, count);
-			double cos = Math.cos(angle);
+			double cos = Math.cos(angle(i, count));
 			int lx = (int) Math.round(mx + cos * (radius + 6));
-			int ly = labelY[i];
-			String name = cards.get(i).label().replace(" Tasks", "").replace(" Contacts", "").replace(" Items", "").replace(" Songs", "")
+			names[i] = cards.get(i).label().replace(" Tasks", "").replace(" Contacts", "").replace(" Items", "").replace(" Songs", "")
 					.replace(" Shop", "").replace(" Isle", "");
-			int width = font.width(name);
-			int tx = cos > 0.05 ? lx : cos < -0.05 ? lx - width : lx - width / 2;
-			g.text(font, name, tx, ly, DIM, true);
-			if (hovered(tx, ly, width, 9) || hovered((int) xs[i] - 3, (int) ys[i] - 3, 7, 7)) {
-				tooltip = List.of(Component.literal(cards.get(i).label() + ": " + percent(cards.get(i).completion())));
+			int width = font.width(names[i]);
+			labelX[i] = cos > 0.05 ? lx : cos < -0.05 ? lx - width : lx - width / 2;
+			if (hovered(labelX[i], labelY[i], width, 9)) {
+				onLabel = i;
+			}
+		}
+		// the mouse points at an area on its name, and anywhere in the slice of the chart that belongs to it
+		int over = onLabel;
+		int reach = radius + 4;
+		if (over < 0 && hovered(mx - reach, my - reach, 2 * reach + 1, 2 * reach + 1)
+				&& Math.hypot(mouseX - mx, mouseY - my) <= reach) {
+			double turned = Math.atan2(mouseY - my, mouseX - mx) + Math.PI / 2;
+			over = Math.floorMod((int) Math.round(turned / (2 * Math.PI) * count), count);
+		}
+		if (over >= 0) {
+			double angle = angle(over, count);
+			line(g, mx, my, mx + Math.cos(angle) * radius, my + Math.sin(angle) * radius, GOLD);
+		}
+		for (int i = 0; i < count; i++) {
+			int size = i == over ? 2 : 1;
+			PvStyle.box(g, (int) xs[i] - size, (int) ys[i] - size, (int) xs[i] + size + 1, (int) ys[i] + size + 1,
+					i == over ? GOLD : 0xFFFFFFFF);
+			g.text(font, names[i], labelX[i], labelY[i], i == over ? GOLD : DIM, true);
+		}
+		if (over >= 0) {
+			PvAnalysis.Card card = cards.get(over);
+			tooltip = List.of(Component.literal(card.label() + ": " + percent(card.completion())),
+					Component.literal("§8Click to see what is missing"));
+			if (onLabel >= 0) {
+				area(labelX[over], labelY[over], font.width(names[over]), 9, top, () -> openArea(card));
+			} else {
+				area(mx - reach, my - reach, 2 * reach + 1, 2 * reach + 1, top, () -> openArea(card));
 			}
 		}
 		return y + height + 5;
@@ -1022,9 +1106,7 @@ public final class PvScreen extends Screen {
 			(owned.add(pet.pet().type()) ? unique : more).add(pet);
 		}
 		List<String> all = PvAnalysis.petTypes(summary.gameMode().equalsIgnoreCase("bingo"));
-		Set<String> collected = PvAnalysis.collectedPets(details.pets());
-		List<String> missing = all.stream().filter(type -> !collected.contains(type))
-				.sorted(Comparator.comparing(PvPets::name)).toList();
+		List<String> missing = missingPets();
 		int have = all.size() - missing.size();
 		g.text(font, "Collection: " + have + " / " + all.size() + String.format(Locale.US, " (%.1f%%)", all.isEmpty() ? 0 : 100.0 * have / all.size()),
 				cx, y + 1, DIM, true);
@@ -1032,24 +1114,68 @@ public final class PvScreen extends Screen {
 		y = petGrid(g, y, top, "Pets", unique);
 		y = petGrid(g, y, top, "More pets", more);
 		if (!missing.isEmpty()) {
-			g.text(font, "Missing pets (" + missing.size() + ")", cx, y + 1, TEXT, true);
-			y += 12;
-			int columns = cw / 20;
-			for (int i = 0; i < missing.size(); i++) {
-				int x = cx + (i % columns) * 20;
-				int by = y + (i / columns) * 20;
-				if (by > top - 20 && by < cy + ch) {
-					PvStyle.box(g, x, by, x + 19, by + 19, SLOT);
-					g.item(head(PvPets.head(missing.get(i), "LEGENDARY", null)), x + 1, by + 1);
-					PvStyle.box(g, x, by, x + 19, by + 19, 0xC0000000);
-					if (hovered(x, by, 19, 19)) {
-						tooltip = List.of(Component.literal(PvPets.name(missing.get(i))), Component.literal("§7Not in this profile"));
-					}
-				}
-			}
-			y += (missing.size() + columns - 1) / columns * 20 + 4;
+			y = missingGrid(g, y, top, byPrice(missing));
 		}
 		return y - start;
+	}
+
+	/** The pets of the collection that are not in this profile, by name. */
+	private List<String> missingPets() {
+		Set<String> collected = PvAnalysis.collectedPets(details.pets());
+		return PvAnalysis.petTypes(summary.gameMode().equalsIgnoreCase("bingo")).stream()
+				.filter(type -> !collected.contains(type)).sorted(Comparator.comparing(PvPets::name)).toList();
+	}
+
+	/**
+	 * These pets, the cheapest in their highest rarity first and those that are not sold at the end; in the order given
+	 * while the prices are not there.
+	 */
+	private List<MissingPet> byPrice(List<String> types) {
+		PvMarket market = market();
+		List<MissingPet> list = new ArrayList<>();
+		for (String type : types) {
+			list.add(market == null ? new MissingPet(type, "LEGENDARY", null)
+					: new MissingPet(type, market.maxRarity(type), market.maxRarityOffer(type)));
+		}
+		list.sort(Comparator.comparingDouble(pet -> pet.offer() == null ? Double.MAX_VALUE : pet.offer().price()));
+		return list;
+	}
+
+	/** The missing pets in two columns, each with what it costs. */
+	private int missingGrid(GuiGraphicsExtractor g, int y, int top, List<MissingPet> list) {
+		boolean priced = market != null;
+		g.text(font, "Missing pets (" + list.size() + ")", cx, y + 1, TEXT, true);
+		if (priced) {
+			right(g, "Cheapest first, highest rarity", cx + cw - 4, y + 1, DIM);
+		}
+		y += 12;
+		int boxW = (cw - 4) / 2;
+		for (int i = 0; i < list.size(); i++) {
+			MissingPet pet = list.get(i);
+			int x = cx + (i % 2) * (boxW + 4);
+			int by = y + (i / 2) * 20;
+			if (by <= top - 20 || by >= cy + ch) {
+				continue;
+			}
+			PvStyle.box(g, x, by, x + boxW, by + 19, BOX);
+			g.item(head(PvPets.head(pet.type(), "LEGENDARY", null)), x + 1, by + 1);
+			String price = !priced ? "" : pet.offer() == null ? "Not sold" : compact(pet.offer().price());
+			right(g, price, x + boxW - 3, by + 6, pet.offer() == null ? DIM : AQUA);
+			g.text(font, fit(PvPets.name(pet.type()), boxW - font.width(price) - 28), x + 21, by + 6,
+					priced ? rarityColor(pet.rarity()) : TEXT, true);
+			if (hovered(x, by, boxW, 19)) {
+				List<Component> lines = new ArrayList<>();
+				lines.add(Component.literal(PvPets.name(pet.type())));
+				if (priced) {
+					lines.add(Component.literal("§7Highest rarity: " + PvPages.rarityCode(pet.rarity()) + PvPets.title(pet.rarity())));
+					lines.add(Component.literal(pet.offer() == null ? "§8Not sold in this rarity"
+							: "§7Price: §6" + whole(pet.offer().price()) + " coins"));
+				}
+				lines.add(Component.literal("§7Not in this profile"));
+				tooltip = lines;
+			}
+		}
+		return y + (list.size() + 1) / 2 * 20 + 4;
 	}
 
 	private int petGrid(GuiGraphicsExtractor g, int y, int top, String title, List<Pet> list) {
@@ -1231,8 +1357,18 @@ public final class PvScreen extends Screen {
 
 	/** Lists in two columns: a title with "done / all", then every thing with its state. Returns where they end. */
 	int groups(GuiGraphicsExtractor g, int y, int top, List<PvAnalysis.Group> groups) {
+		return groups(g, y, top, groups, false);
+	}
+
+	/** As above; onlyOpen leaves out what is done (the counts still tell of all). */
+	private int groups(GuiGraphicsExtractor g, int y, int top, List<PvAnalysis.Group> groups, boolean onlyOpen) {
 		int boxW = (cw - 4) / 2;
 		for (PvAnalysis.Group group : groups) {
+			List<PvAnalysis.Entry> entries = onlyOpen ? group.entries().stream().filter(entry -> entry.value() < 1).toList()
+					: group.entries();
+			if (entries.isEmpty()) {
+				continue;
+			}
 			y += 5;
 			g.text(font, group.title(), cx, y, GOLD, true);
 			// a list without states (kills, owned accessories) has no count of finished things
@@ -1241,7 +1377,6 @@ public final class PvScreen extends Screen {
 			right(g, counted ? group.finished() + " / " + group.entries().size() : String.valueOf(group.entries().size()),
 					cx + cw - 4, y, DIM);
 			y += 12;
-			List<PvAnalysis.Entry> entries = group.entries();
 			for (int i = 0; i < entries.size(); i++) {
 				int x = cx + (i % 2) * (boxW + 4);
 				int by = y + (i / 2) * 17;
@@ -1250,7 +1385,12 @@ public final class PvScreen extends Screen {
 				}
 				PvAnalysis.Entry entry = entries.get(i);
 				boolean complete = entry.value() >= 1 && !entry.text().isEmpty();
-				PvStyle.box(g, x, by, x + boxW, by + 15, complete ? PvStyle.DONE : BOX);
+				boolean clickable = entry.bazaar() != null;
+				PvStyle.box(g, x, by, x + boxW, by + 15,
+						clickable && hovered(x, by, boxW, 15) ? HOVER : complete ? PvStyle.DONE : BOX);
+				if (clickable) {
+					area(x, by, boxW, 15, top, () -> openBazaar(entry.bazaar()));
+				}
 				// the name and the state share the box without running into each other
 				int stateWidth = Math.min(font.width(entry.text()), boxW / 2);
 				g.text(font, fit(entry.name(), boxW - stateWidth - (stateWidth > 0 ? 12 : 6)), x + 3, by + 3, TEXT, true);
@@ -1262,13 +1402,29 @@ public final class PvScreen extends Screen {
 					PvStyle.box(g, x, by + 13, x + (int) (boxW * entry.value()), by + 15, GREEN);
 				}
 				if (hovered(x, by, boxW, 15)) {
-					tooltip = entry.text().isEmpty() ? List.of(Component.literal(entry.name()))
-							: List.of(Component.literal(entry.name()), Component.literal("§7" + entry.text()));
+					List<Component> lines = new ArrayList<>();
+					lines.add(Component.literal(entry.name()));
+					if (!entry.text().isEmpty()) {
+						lines.add(Component.literal("§7" + entry.text()));
+					}
+					if (clickable) {
+						lines.add(Component.literal("§8Click to search the Bazaar for " + entry.bazaar()));
+					}
+					tooltip = lines;
 				}
 			}
 			y += (entries.size() + 1) / 2 * 17;
 		}
 		return y;
+	}
+
+	/** Closes the menu and searches the Bazaar, which the game does for players with a Booster Cookie. */
+	private static void openBazaar(String item) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.player != null) {
+			client.gui.setScreen(null);
+			client.player.connection.sendCommand("bz " + item);
+		}
 	}
 
 	/** Small boxes with a label and a value, three in a row. Returns where they end. */

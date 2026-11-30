@@ -36,8 +36,15 @@ public final class PvAnalysis {
 	public record Metric(String label, double value, double weight) {
 	}
 
-	/** One thing of an area (a song, a minion, ...): its name, how far it is (0 to 1) and that in words. */
-	public record Entry(String name, double value, String text) {
+	/**
+	 * One thing of an area (a song, a minion, ...): its name, how far it is (0 to 1) and that in words.
+	 *
+	 * @param bazaar what a click on it searches the Bazaar for, or null if it can't be clicked
+	 */
+	public record Entry(String name, double value, String text, String bazaar) {
+		public Entry(String name, double value, String text) {
+			this(name, value, text, null);
+		}
 	}
 
 	public record Group(String title, List<Entry> entries) {

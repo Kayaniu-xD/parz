@@ -18,6 +18,33 @@ import java.util.Map;
 record PvMarket(Prices prices, JsonObject petAuctions, JsonArray minions, JsonObject neuPets, JsonObject accessories,
 		JsonObject attributes, boolean oldPrices) {
 
+	private static final String[] PET_RARITIES = {"COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"};
+
+	/** The highest rarity of a pet: the one SkyPrizm lists, else the highest one that is sold. */
+	String maxRarity(String type) {
+		String listed = PvJson.str(PvJson.obj(neuPets, "maxRarityByType"), type);
+		if (!listed.isEmpty()) {
+			return listed;
+		}
+		for (int rank = PET_RARITIES.length - 1; rank >= 0; rank--) {
+			if (petOffer(type, rank) != null) {
+				return PET_RARITIES[rank];
+			}
+		}
+		return "LEGENDARY";
+	}
+
+	/** What a pet costs in its highest rarity; null if it is not sold in that one. */
+	Offer maxRarityOffer(String type) {
+		int rank = List.of(PET_RARITIES).indexOf(maxRarity(type));
+		return rank < 0 ? null : petOffer(type, rank);
+	}
+
+	/** The price of a pet of level 1, else of one of the highest level. */
+	private Offer petOffer(String type, int rank) {
+		return prices.exact(type + ";" + rank, type + "_MAX;" + rank);
+	}
+
 	/** One price: the id it is listed under and the coins. */
 	record Offer(String id, double price) {
 	}

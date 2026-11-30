@@ -111,12 +111,13 @@ top right looks up the next name. Click **Profile** under the name to switch bet
   all 24 areas (Skills, Slayers, Slaying Tasks, Dungeons, Pets, Accessories, Powers, Mining, Foraging, Farming, Rift,
   Crimson Isle, Museum, Bestiary, Collections, Minions, Essence Shop, Fishing, Event Tasks, Harp Songs, Abiphone
   Contacts, Consumable Items, Objectives and General Tasks) with a spider chart, weighted with the rules of the
-  website. Click an area to see its list: every minion, collection, museum item, mob family, song, objective and so on
-  with what is done and what is missing.
+  website. Click an area, in the lists or on the chart, to see what is still missing in it: every minion, collection,
+  museum item, mob family, song, objective and so on. **Show all** adds what is done.
 - **Skills**: every skill with its level, XP and progress, and the skill average.
 - **Inventory**: inventory, armor, equipment, wardrobe, ender chest, backpacks, accessory bag, vault and bags, with the
   items and tooltips as in the game, and a search over everything.
-- **Pets**: the active pet, the pet collection with missing pets, levels, held items and skins.
+- **Pets**: the active pet, the pet collection, levels, held items and skins, and the missing pets sorted by what they
+  cost in their highest rarity (the cheapest first, those that are not sold at the end).
 - **Slayers**: level and XP of every slayer and the bosses killed per tier.
 - **Dungeons**: Catacombs and class levels, and for every floor and Master Mode floor the runs, best score and
   personal best.
@@ -127,7 +128,8 @@ top right looks up the next name. Click **Profile** under the name to switch bet
   as skill trees, for each of the five saved setups. The whispers show what is left and what the shown setup has spent.
 - **Talismans**: magical power, the accessory bag by rarity, possible upgrades and missing accessories (the cheapest
   first, with their price; those that are not sold at the end).
-- **Attributes**: every attribute with its tier and shards, per rarity.
+- **Attributes**: every attribute with its tier and shards, per rarity. Click one to search the Bazaar for its shard
+  (`/bz`, which needs a Booster Cookie).
 - **Compare**: type another name to see both profiles side by side (overview, skills, slayers and every area of the
   analysis), the better value highlighted.
 - **Upgrades**: what can still be bought for SkyBlock XP, with its coins and the coins per XP: pets, accessories,
