@@ -44,6 +44,8 @@ final class PvPages {
 	private final Map<String, Integer> loadouts = new HashMap<>();
 	private JsonObject accessoryList;
 	private JsonObject attributeList;
+	/** The prices of the missing accessories, null while they are loading or if they can't be loaded. */
+	private PvMarket.Prices prices;
 	private boolean askedAccessories = false;
 	private boolean askedAttributes = false;
 	private static JsonObject views;
@@ -354,6 +356,7 @@ final class PvPages {
 		if (!askedAccessories) {
 			askedAccessories = true;
 			screen.later(PvApi.accessoryList(), answer -> accessoryList = answer);
+			screen.later(PvApi.market(), answer -> prices = answer.prices());
 		}
 		int start = y;
 		JsonObject bag = obj(screen.details.member(), "accessory_bag_storage");
@@ -382,7 +385,7 @@ final class PvPages {
 			screen.text(g, "Loading the missing accessories ...", screen.cx, y + 4, PvScreen.DIM);
 			y += 16;
 		} else {
-			groups.addAll(0, missing(owned, accessoryList));
+			groups.addAll(0, missing(owned, accessoryList, prices));
 		}
 		return screen.groups(g, y, top, groups) - start;
 	}
@@ -446,7 +449,7 @@ final class PvPages {
 		return wanted;
 	}
 
-	private static List<PvAnalysis.Group> missing(List<PvSummary.Accessory> owned, JsonObject list) {
+	private static List<PvAnalysis.Group> missing(List<PvSummary.Accessory> owned, JsonObject list, PvMarket.Prices prices) {
 		Map<String, String> names = new HashMap<>();
 		for (JsonElement element : arr(list, "catalog")) {
 			JsonObject item = element.getAsJsonObject();
@@ -454,16 +457,26 @@ final class PvPages {
 		}
 		List<PvAnalysis.Entry> upgrades = new ArrayList<>();
 		List<PvAnalysis.Entry> none = new ArrayList<>();
-		for (Wanted one : wanted(owned, list)) {
+		List<Wanted> wanted = new ArrayList<>(wanted(owned, list));
+		// the cheapest first, those that are not sold at the end; by name while the prices are not there
+		wanted.sort(Comparator.comparingDouble((Wanted one) -> {
+			PvMarket.Offer offer = prices == null ? null : prices.find(one.id());
+			return offer == null ? Double.MAX_VALUE : offer.price();
+		}).thenComparing(Wanted::name));
+		for (Wanted one : wanted) {
 			if (one.from() != null) {
 				upgrades.add(new PvAnalysis.Entry(one.name(), 0,
 						"from " + names.getOrDefault(one.from(), PvPets.title(one.from()))));
-			} else {
+			} else if (prices == null) {
 				none.add(new PvAnalysis.Entry(one.name(), 0, PvPets.title(one.rarity())));
+			} else {
+				// the price takes the place of the rarity, which the color of the name still tells
+				PvMarket.Offer offer = prices.find(one.id());
+				none.add(new PvAnalysis.Entry(rarityCode(one.rarity()) + one.name(), 0,
+						offer == null ? "Not sold" : PvScreen.compact(offer.price())));
 			}
 		}
 		upgrades.sort(Comparator.comparing(PvAnalysis.Entry::name));
-		none.sort(Comparator.comparing(PvAnalysis.Entry::name));
 		List<PvAnalysis.Group> groups = new ArrayList<>();
 		if (!upgrades.isEmpty()) {
 			groups.add(new PvAnalysis.Group("Possible upgrades", upgrades));
@@ -472,6 +485,20 @@ final class PvPages {
 			groups.add(new PvAnalysis.Group("Missing accessories", none));
 		}
 		return groups;
+	}
+
+	/** The color code of an item name of this rarity, as in the game. */
+	private static String rarityCode(String rarity) {
+		return switch (rarity) {
+			case "UNCOMMON" -> "§a";
+			case "RARE" -> "§9";
+			case "EPIC" -> "§5";
+			case "LEGENDARY" -> "§6";
+			case "MYTHIC" -> "§d";
+			case "DIVINE" -> "§b";
+			case "SPECIAL", "VERY_SPECIAL" -> "§c";
+			default -> "§f";
+		};
 	}
 
 	// ---- attributes ----------------------------------------------------------------------------

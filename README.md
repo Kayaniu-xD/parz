@@ -125,7 +125,8 @@ top right looks up the next name. Click **Profile** under the name to switch bet
   what the player killed and died to most.
 - **Mining** and **Foraging**: powders, whispers, perks and gifts, and the Heart of the Mountain and Heart of the Forest
   as skill trees, for each of the five saved setups.
-- **Talismans**: magical power, the accessory bag by rarity, possible upgrades and missing accessories.
+- **Talismans**: magical power, the accessory bag by rarity, possible upgrades and missing accessories (the cheapest
+  first, with their price; those that are not sold at the end).
 - **Attributes**: every attribute with its tier and shards, per rarity.
 - **Compare**: type another name to see both profiles side by side (overview, skills, slayers and every area of the
   analysis), the better value highlighted.

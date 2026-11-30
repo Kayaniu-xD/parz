@@ -1256,7 +1256,7 @@ public final class PvScreen extends Screen {
 				g.text(font, fit(entry.name(), boxW - stateWidth - (stateWidth > 0 ? 12 : 6)), x + 3, by + 3, TEXT, true);
 				if (stateWidth > 0) {
 					right(g, fit(entry.text(), boxW / 2), x + boxW - 3, by + 3,
-							complete ? GREEN : entry.text().equals("Missing") ? RED : AQUA);
+							complete ? GREEN : entry.text().equals("Missing") ? RED : entry.text().equals("Not sold") ? DIM : AQUA);
 				}
 				if (!complete && entry.value() > 0 && entry.value() < 1) {
 					PvStyle.box(g, x, by + 13, x + (int) (boxW * entry.value()), by + 15, GREEN);
