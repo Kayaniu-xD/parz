@@ -56,7 +56,7 @@ public final class PvScreen extends Screen {
 
 	/** The tabs, in rows of {@link #TABS_PER_ROW}. */
 	private static final String[] TABS = {"Overview", "Analysis", "Skills", "Inventory", "Pets", "Slayers", "Dungeons",
-			"Combat", "Mining", "Foraging", "Talismans", "Attributes"};
+			"Combat", "Mining", "Foraging", "Talismans", "Attributes", "Compare"};
 	private static final int TABS_PER_ROW = 7;
 	private static final int SKILLS = 2;
 	private static final int INVENTORY = 3;
@@ -68,6 +68,7 @@ public final class PvScreen extends Screen {
 	private static final int FORAGING = 9;
 	private static final int ACCESSORIES = 10;
 	private static final int ATTRIBUTES = 11;
+	private static final int COMPARE = 12;
 	private static final int CELL = 18;
 	private static final int MAX_FOUND = 270;
 
@@ -123,6 +124,9 @@ public final class PvScreen extends Screen {
 	int cw;
 	int ch;
 	private final PvPages pages = new PvPages(this);
+	private final PvCompare compare = new PvCompare(this);
+	/** The box of the Compare tab. */
+	private EditBox other;
 
 	private int mouseX;
 	private int mouseY;
@@ -162,6 +166,11 @@ public final class PvScreen extends Screen {
 		itemSearch.setValue(itemText);
 		itemSearch.setResponder(text -> scroll = 0);
 		addRenderableWidget(itemSearch);
+		String otherText = other == null ? compare.name() : other.getValue();
+		other = new EditBox(this.font, cx, cy, cw, 15, Component.literal("Compare with"));
+		other.setMaxLength(16);
+		other.setValue(otherText);
+		addRenderableWidget(other);
 		skin = null;
 		if (!asked) {
 			asked = true;
@@ -188,7 +197,7 @@ public final class PvScreen extends Screen {
 				}));
 	}
 
-	private static String textOf(Throwable error) {
+	static String textOf(Throwable error) {
 		for (Throwable cause = error; cause != null; cause = cause.getCause()) {
 			if (cause instanceof PvApi.Problem) {
 				return cause.getMessage();
@@ -215,11 +224,12 @@ public final class PvScreen extends Screen {
 
 		boolean items = tab == INVENTORY && details != null;
 		itemSearch.visible = items;
+		other.visible = tab == COMPARE && summary != null;
 		if (summary == null) {
 			String text = problem != null ? problem : "Loading " + player + " ...";
 			g.centeredText(font, fit(text, w - 20), px + w / 2, py + h / 2, problem != null ? RED : TEXT);
 		} else {
-			int top = items ? cy + 20 : cy;
+			int top = items || tab == COMPARE ? cy + 20 : cy;
 			int height = cy + ch - top;
 			scroll = Math.max(0, Math.min(scroll, Math.max(0, contentHeight - height)));
 			int y = top - (int) scroll;
@@ -236,7 +246,8 @@ public final class PvScreen extends Screen {
 				case MINING -> pages.mining(g, y, top);
 				case FORAGING -> pages.foraging(g, y, top);
 				case ACCESSORIES -> pages.accessories(g, y, top);
-				default -> pages.attributes(g, y, top);
+				case ATTRIBUTES -> pages.attributes(g, y, top);
+				default -> compare.draw(g, y, top);
 			};
 			g.disableScissor();
 			if (contentHeight > height) {
@@ -253,6 +264,9 @@ public final class PvScreen extends Screen {
 		}
 		if (itemSearch.visible && itemSearch.getValue().isEmpty() && !itemSearch.isFocused()) {
 			g.text(font, "Search items across all storage", itemSearch.getX() + 4, itemSearch.getY() + 4, 0xFF8B8B8B, false);
+		}
+		if (other.visible && other.getValue().isEmpty() && !other.isFocused()) {
+			g.text(font, "Compare with: type a name and press Enter", other.getX() + 4, other.getY() + 4, 0xFF8B8B8B, false);
 		}
 
 		g.text(font, "Data: skyprizm.com", cx, py + h - 11, 0xFF7B829B, false);
@@ -293,7 +307,7 @@ public final class PvScreen extends Screen {
 	}
 
 	/** The name of the shown profile; SkyPrizm leaves it out for profiles other than the selected one. */
-	private String profileName() {
+	String profileName() {
 		if (details != null) {
 			for (PvDetails.Profile one : details.profiles()) {
 				if (one.id().replace("-", "").equalsIgnoreCase(details.profileId().replace("-", ""))) {
@@ -312,7 +326,12 @@ public final class PvScreen extends Screen {
 				at = i;
 			}
 		}
-		Minecraft.getInstance().gui.setScreen(new PvScreen(player, profiles.get((at + 1) % profiles.size()).id(), tab));
+		PvScreen next = new PvScreen(player, profiles.get((at + 1) % profiles.size()).id(), tab);
+		if (!compare.name().isEmpty()) {
+			// the other player stays next to the new profile
+			next.compare.load(compare.name());
+		}
+		Minecraft.getInstance().gui.setScreen(next);
 	}
 
 	private void tabs(GuiGraphicsExtractor g) {
@@ -694,7 +713,7 @@ public final class PvScreen extends Screen {
 		}
 	}
 
-	private static String percent(double fraction) {
+	static String percent(double fraction) {
 		// 100% only when nothing is missing
 		return (fraction >= 0.9999999 ? 100 : Math.min(99, Math.round(fraction * 100))) + "%";
 	}
@@ -1209,6 +1228,14 @@ public final class PvScreen extends Screen {
 		return y + (stats.size() + 2) / 3 * 27 + 2;
 	}
 
+	void onGameThread(Runnable task) {
+		Minecraft.getInstance().execute(task);
+	}
+
+	PvAnalysis.Reference reference() {
+		return reference;
+	}
+
 	/** Runs the consumer on the game thread when the answer is there. */
 	<T> void later(java.util.concurrent.CompletableFuture<T> answer, java.util.function.Consumer<T> use) {
 		Minecraft client = Minecraft.getInstance();
@@ -1249,7 +1276,7 @@ public final class PvScreen extends Screen {
 
 	/** The mouse is over this place of the scrolling part. */
 	boolean hovered(int x, int y, int width, int height) {
-		int top = tab == INVENTORY && details != null ? cy + 20 : cy;
+		int top = tab == INVENTORY && details != null || tab == COMPARE ? cy + 20 : cy;
 		return mouseY >= top && mouseY < cy + ch && inside(x, y, width, height);
 	}
 
@@ -1314,6 +1341,14 @@ public final class PvScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		// Enter (also the one of the number pad) opens the player typed into the search box
+		if (other.visible && other.isFocused() && event.isConfirmation()) {
+			String name = other.getValue().trim();
+			if (NAME.matcher(name).matches()) {
+				compare.load(name);
+				scroll = 0;
+			}
+			return true;
+		}
 		if (search.isFocused() && event.isConfirmation()) {
 			String name = search.getValue().trim();
 			if (NAME.matcher(name).matches()) {

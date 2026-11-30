@@ -108,6 +108,8 @@ top right looks up the next name. Click **Profile** under the name to switch bet
   as skill trees, for each of the five saved setups.
 - **Talismans**: magical power, the accessory bag by rarity, possible upgrades and missing accessories.
 - **Attributes**: every attribute with its tier and shards, per rarity.
+- **Compare**: type another name to see both profiles side by side (overview, skills, slayers and every area of the
+  analysis), the better value highlighted.
 
 A lookup sends the name of the player you asked for to skyprizm.com; nothing is sent unless you use the command. Pet names, textures and levels come from the item repository of
 NotEnoughUpdates (MIT license).
