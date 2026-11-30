@@ -110,6 +110,10 @@ top right looks up the next name. Click **Profile** under the name to switch bet
 - **Attributes**: every attribute with its tier and shards, per rarity.
 - **Compare**: type another name to see both profiles side by side (overview, skills, slayers and every area of the
   analysis), the better value highlighted.
+- **Upgrades**: what can still be bought for SkyBlock XP, with its coins and the coins per XP: pets, accessories,
+  power stones, attributes, fish family, minions, museum, bank, Abiphone, exportable crops, garden plots, composter,
+  taming cap, fast travel, consumables and the essence shop. Pick a target level and it works out the cheapest way
+  there with the current prices of SkyPrizm.
 
 A lookup sends the name of the player you asked for to skyprizm.com; nothing is sent unless you use the command. Pet names, textures and levels come from the item repository of
 NotEnoughUpdates (MIT license).

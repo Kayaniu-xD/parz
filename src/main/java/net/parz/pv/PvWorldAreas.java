@@ -332,7 +332,8 @@ final class PvWorldAreas {
 		area.metric("Collection tiers", earned, max, max);
 	}
 
-	private static void minions(PvAnalysis.Data data, PvAnalysis.Area area) {
+	/** The tiers of every minion that somebody on the profile has crafted. */
+	static Map<String, Set<Integer>> craftedMinions(PvAnalysis.Data data) {
 		Map<String, Set<Integer>> crafted = new HashMap<>();
 		for (JsonObject one : data.details.members()) {
 			for (String minion : strings(arr(obj(one, "player_data"), "crafted_generators"))) {
@@ -342,6 +343,11 @@ final class PvWorldAreas {
 				}
 			}
 		}
+		return crafted;
+	}
+
+	private static void minions(PvAnalysis.Data data, PvAnalysis.Area area) {
+		Map<String, Set<Integer>> crafted = craftedMinions(data);
 		int[] worth = {0, 1, 1, 1, 1, 1, 1, 2, 3, 4, 6, 12, 24};
 		double earned = 0;
 		double max = 0;
@@ -369,15 +375,18 @@ final class PvWorldAreas {
 
 	// ---- museum --------------------------------------------------------------------------------
 
-	private static void museum(PvAnalysis.Data data, PvAnalysis.Area area) {
-		JsonObject items = data.extras.museumItems();
+	/** The id the museum list uses for an item. */
+	static String museumId(JsonObject items, String text) {
+		String upper = text.trim().toUpperCase(Locale.ROOT);
 		JsonObject renamed = obj(items, "mapped_ids");
-		java.util.function.UnaryOperator<String> id = text -> {
-			String upper = text.trim().toUpperCase(Locale.ROOT);
-			return has(renamed, upper) ? str(renamed, upper) : upper;
-		};
+		return has(renamed, upper) ? str(renamed, upper) : upper;
+	}
+
+	/** Everything that counts as donated by somebody on the profile. */
+	static Set<String> donated(JsonObject items, JsonObject museum) {
+		java.util.function.UnaryOperator<String> id = text -> museumId(items, text);
 		Set<String> donated = new LinkedHashSet<>();
-		for (Map.Entry<String, JsonElement> member : data.extras.museum().entrySet()) {
+		for (Map.Entry<String, JsonElement> member : museum.entrySet()) {
 			if (member.getValue().isJsonObject()) {
 				obj(member.getValue().getAsJsonObject(), "items").keySet().stream().filter(key -> !key.isBlank())
 						.forEach(key -> donated.add(id.apply(key)));
@@ -393,6 +402,13 @@ final class PvWorldAreas {
 				donated.add(at);
 			}
 		}
+		return donated;
+	}
+
+	private static void museum(PvAnalysis.Data data, PvAnalysis.Area area) {
+		JsonObject items = data.extras.museumItems();
+		java.util.function.UnaryOperator<String> id = text -> museumId(items, text);
+		Set<String> donated = donated(items, data.extras.museum());
 		JsonObject worth = obj(items, "itemToXp");
 		double earned = 0;
 		double max = 0;

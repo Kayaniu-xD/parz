@@ -52,7 +52,7 @@ final class PvPages {
 		this.screen = screen;
 	}
 
-	private static synchronized JsonObject views() {
+	static synchronized JsonObject views() {
 		if (views == null) {
 			views = new JsonObject();
 			try (InputStream in = PvPages.class.getResourceAsStream("/parz/pv_views.json")) {
@@ -387,11 +387,15 @@ final class PvPages {
 		return screen.groups(g, y, top, groups) - start;
 	}
 
+	/** An accessory that can still be got; from is the id of the one in the bag that it upgrades, or null. */
+	record Wanted(String id, String name, String rarity, String from) {
+	}
+
 	/**
 	 * What can still be got: the next step of every upgrade line that is started, and the accessories of which no
 	 * version is in the bag.
 	 */
-	private static List<PvAnalysis.Group> missing(List<PvSummary.Accessory> owned, JsonObject list) {
+	static List<Wanted> wanted(List<PvSummary.Accessory> owned, JsonObject list) {
 		JsonObject rules = obj(list, "rules");
 		Set<String> have = new HashSet<>();
 		owned.forEach(one -> have.add(one.id()));
@@ -431,25 +435,31 @@ final class PvPages {
 			}
 		}
 		Set<String> ignored = new HashSet<>(PvAnalysis.strings(arr(rules, "ignoredAccessories")));
+		List<Wanted> wanted = new ArrayList<>();
+		for (JsonElement element : arr(list, "catalog")) {
+			JsonObject item = element.getAsJsonObject();
+			String id = str(item, "id");
+			if (!covered.contains(id) && !ignored.contains(id) && (next.containsKey(id) || !later.contains(id))) {
+				wanted.add(new Wanted(id, str(item, "name"), str(item, "rarity"), next.get(id)));
+			}
+		}
+		return wanted;
+	}
+
+	private static List<PvAnalysis.Group> missing(List<PvSummary.Accessory> owned, JsonObject list) {
 		Map<String, String> names = new HashMap<>();
-		List<PvAnalysis.Entry> upgrades = new ArrayList<>();
-		List<PvAnalysis.Entry> none = new ArrayList<>();
 		for (JsonElement element : arr(list, "catalog")) {
 			JsonObject item = element.getAsJsonObject();
 			names.put(str(item, "id"), str(item, "name"));
 		}
-		for (JsonElement element : arr(list, "catalog")) {
-			JsonObject item = element.getAsJsonObject();
-			String id = str(item, "id");
-			if (covered.contains(id) || ignored.contains(id)) {
-				continue;
-			}
-			String rarity = PvPets.title(str(item, "rarity"));
-			if (next.containsKey(id)) {
-				upgrades.add(new PvAnalysis.Entry(str(item, "name"), 0,
-						"from " + names.getOrDefault(next.get(id), PvPets.title(next.get(id)))));
-			} else if (!later.contains(id)) {
-				none.add(new PvAnalysis.Entry(str(item, "name"), 0, rarity));
+		List<PvAnalysis.Entry> upgrades = new ArrayList<>();
+		List<PvAnalysis.Entry> none = new ArrayList<>();
+		for (Wanted one : wanted(owned, list)) {
+			if (one.from() != null) {
+				upgrades.add(new PvAnalysis.Entry(one.name(), 0,
+						"from " + names.getOrDefault(one.from(), PvPets.title(one.from()))));
+			} else {
+				none.add(new PvAnalysis.Entry(one.name(), 0, PvPets.title(one.rarity())));
 			}
 		}
 		upgrades.sort(Comparator.comparing(PvAnalysis.Entry::name));

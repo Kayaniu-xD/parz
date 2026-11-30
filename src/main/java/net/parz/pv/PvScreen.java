@@ -56,7 +56,7 @@ public final class PvScreen extends Screen {
 
 	/** The tabs, in rows of {@link #TABS_PER_ROW}. */
 	private static final String[] TABS = {"Overview", "Analysis", "Skills", "Inventory", "Pets", "Slayers", "Dungeons",
-			"Combat", "Mining", "Foraging", "Talismans", "Attributes", "Compare"};
+			"Combat", "Mining", "Foraging", "Talismans", "Attributes", "Compare", "Upgrades"};
 	private static final int TABS_PER_ROW = 7;
 	private static final int SKILLS = 2;
 	private static final int INVENTORY = 3;
@@ -69,6 +69,7 @@ public final class PvScreen extends Screen {
 	private static final int ACCESSORIES = 10;
 	private static final int ATTRIBUTES = 11;
 	private static final int COMPARE = 12;
+	private static final int UPGRADES = 13;
 	private static final int CELL = 18;
 	private static final int MAX_FOUND = 270;
 
@@ -125,6 +126,7 @@ public final class PvScreen extends Screen {
 	int ch;
 	private final PvPages pages = new PvPages(this);
 	private final PvCompare compare = new PvCompare(this);
+	private final PvUpgradePage upgrades = new PvUpgradePage(this);
 	/** The box of the Compare tab. */
 	private EditBox other;
 
@@ -247,7 +249,8 @@ public final class PvScreen extends Screen {
 				case FORAGING -> pages.foraging(g, y, top);
 				case ACCESSORIES -> pages.accessories(g, y, top);
 				case ATTRIBUTES -> pages.attributes(g, y, top);
-				default -> compare.draw(g, y, top);
+				case COMPARE -> compare.draw(g, y, top);
+				default -> upgrades.draw(g, y, top);
 			};
 			g.disableScissor();
 			if (contentHeight > height) {
@@ -348,6 +351,7 @@ public final class PvScreen extends Screen {
 			areas.add(new Area(x, y, width - 2, 15, () -> {
 				tab = chosen;
 				area = null;
+				upgrades.close();
 				scroll = 0;
 				setFocused(null);
 			}));
@@ -1259,6 +1263,10 @@ public final class PvScreen extends Screen {
 	int waiting(GuiGraphicsExtractor g, int y) {
 		g.text(font, problem != null ? problem : "Loading ...", cx, y + 2, problem != null ? RED : DIM, false);
 		return 14;
+	}
+
+	void scrollToTop() {
+		scroll = 0;
 	}
 
 	/** A clickable place inside the scrolling part: only where it is visible. */

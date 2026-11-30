@@ -168,15 +168,18 @@ final class PvAreas {
 			area.metric("Magical power", num(bag, "highest_magical_power"), power, power);
 			entries.add(progress("Highest magical power", num(bag, "highest_magical_power"), power));
 		}
-		if (has(bag, "bag_upgrades_purchased")) {
-			area.metric("Accessory bag upgrades", num(bag, "bag_upgrades_purchased"), 99, 198);
-			entries.add(progress("Bag upgrades", num(bag, "bag_upgrades_purchased"), 99));
-		}
+		// bag upgrades gave XP until the update of 2026-11-17, so they no longer count
+	}
+
+	/** The unlocked powers, as lower case letters and digits. */
+	static Set<String> unlockedPowers(JsonObject member) {
+		Set<String> unlocked = new HashSet<>();
+		strings(arr(obj(member, "accessory_bag_storage"), "unlocked_powers")).forEach(power -> unlocked.add(letters(power)));
+		return unlocked;
 	}
 
 	private static void powers(PvAnalysis.Data data, PvAnalysis.Area area) {
-		Set<String> unlocked = new HashSet<>();
-		strings(arr(obj(data.member, "accessory_bag_storage"), "unlocked_powers")).forEach(power -> unlocked.add(letters(power)));
+		Set<String> unlocked = unlockedPowers(data.member);
 		JsonArray powers = arr(lists(), "powers");
 		List<PvAnalysis.Entry> entries = area.group("Power stones");
 		int have = 0;
@@ -375,7 +378,8 @@ final class PvAreas {
 		area.metric("Songs completed", finished, all, weight);
 	}
 
-	private static void abiphone(PvAnalysis.Data data, PvAnalysis.Area area) {
+	/** The ids (lower case) of the Abiphone contacts the player has. */
+	static Set<String> contacts(PvAnalysis.Data data) {
 		Map<String, String> known = new HashMap<>();
 		JsonArray contacts = arr(lists(), "contacts");
 		for (JsonElement element : contacts) {
@@ -395,6 +399,12 @@ final class PvAreas {
 				have.add(id);
 			}
 		}
+		return have;
+	}
+
+	private static void abiphone(PvAnalysis.Data data, PvAnalysis.Area area) {
+		Set<String> have = contacts(data);
+		JsonArray contacts = arr(lists(), "contacts");
 		List<PvAnalysis.Entry> entries = area.group("Contacts");
 		for (JsonElement element : contacts) {
 			JsonArray contact = element.getAsJsonArray();
@@ -407,13 +417,14 @@ final class PvAreas {
 		return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
 	}
 
-	private static void consumables(PvAnalysis.Data data, PvAnalysis.Area area) {
-		JsonObject member = data.member;
+	/** A consumable: how often it was used, how often it can be, and whether the profile tells. */
+	record Eaten(String name, double count, double max, boolean known) {
+	}
+
+	static List<Eaten> eaten(JsonObject member) {
 		JsonObject player = obj(member, "player_data");
 		JsonObject garden = obj(member, "garden_player_data");
-		record Eaten(String name, double count, double max, boolean known) {
-		}
-		List<Eaten> list = List.of(
+		return List.of(
 				new Eaten("Reaper Pepper", num(player, "reaper_peppers_eaten"), 5, true),
 				new Eaten("Wriggling Larva", num(garden, "larva_consumed"), 5, member.has("garden_player_data")),
 				new Eaten("Metaphysical Serum", num(obj(member, "experimentation"), "serums_drank"), 3, true),
@@ -424,6 +435,10 @@ final class PvAreas {
 				new Eaten("Isopod Husk", num(player, "isopod_husks_eaten"), 5, true),
 				new Eaten("Hunting Toolkit", bool(obj(obj(member, "foraging"), "hunting_toolkit"), "IS_UNLOCKED") ? 1 : 0, 1, true),
 				new Eaten("Farming Toolkit", bool(obj(garden, "farming_toolkit"), "IS_UNLOCKED") ? 1 : 0, 1, true));
+	}
+
+	private static void consumables(PvAnalysis.Data data, PvAnalysis.Area area) {
+		List<Eaten> list = eaten(data.member);
 		JsonObject weights = obj(lists(), "consumableWeights");
 		List<PvAnalysis.Entry> entries = area.group("Consumables");
 		double earned = 0;
@@ -493,15 +508,26 @@ final class PvAreas {
 		}
 		area.metric("Community upgrades", bought, most, 10 * most);
 
+		int count = fishCount(member);
+		area.metric("Fish family", count, 15, 45);
+		overview.add(progress("Fish family", count, 15));
+	}
+
+	/** The fish of the family the player has (item ids). */
+	static Set<String> fishFamily(JsonObject member) {
 		JsonObject foraging = obj(member, "foraging");
 		JsonArray family = foraging.has("fish_family") ? arr(foraging, "fish_family")
 				: arr(obj(obj(member, "player_data"), "foraging"), "fish_family");
 		Set<String> fish = new HashSet<>();
 		strings(family).forEach(one -> fish.add(one.trim().toUpperCase(Locale.ROOT)));
-		boolean shown = strings(arr(obj(obj(foraging, "hina"), "tasks"), "completed_tasks")).contains("SHOW_15_FISH_TO_CORAL");
-		int count = shown ? 15 : Math.min(15, fish.size());
-		area.metric("Fish family", count, 15, 45);
-		overview.add(progress("Fish family", count, 15));
+		return fish;
+	}
+
+	/** How far the fish family is, of 15. */
+	static int fishCount(JsonObject member) {
+		boolean shown = strings(arr(obj(obj(obj(member, "foraging"), "hina"), "tasks"), "completed_tasks"))
+				.contains("SHOW_15_FISH_TO_CORAL");
+		return shown ? 15 : Math.min(15, fishFamily(member).size());
 	}
 
 	private static void tasks(PvAnalysis.Data data, PvAnalysis.Area area, String title, JsonArray ids, String prefix, double weight) {

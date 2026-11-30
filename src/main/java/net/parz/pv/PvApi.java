@@ -1,5 +1,6 @@
 package net.parz.pv;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
@@ -99,6 +100,36 @@ public final class PvApi {
 				.exceptionally(error -> new JsonObject());
 	}
 
+	/** The prices and lists of the upgrades. Fails only if no prices can be loaded at all. */
+	static CompletableFuture<PvMarket> market() {
+		CompletableFuture<Priced> prices = cached("prices", () -> send(request("/pricing").GET(), "", json -> new Priced(
+				new PvMarket.Prices(json), false)).thenApply(PvApi::checked)
+				// the website keeps a saved list for the times its prices cannot be loaded
+				.exceptionallyCompose(error -> send(request(URI.create(base().replaceAll("/api$", "") + "/data/price.json")).GET(),
+						"", json -> new Priced(new PvMarket.Prices(json), true)).thenApply(PvApi::checked)));
+		CompletableFuture<JsonObject> auctions = cached("pet auctions", () -> send(request("/pets/auctions").GET(), "", json -> json));
+		CompletableFuture<JsonObject> minions = cached("minions", KEEP_LISTS_MS, () -> send(request("/minions").GET(), "", json -> json));
+		CompletableFuture<JsonObject> pets = part("neu pets", KEEP_LISTS_MS, "/constants/neu-pets", "constants");
+		CompletableFuture<JsonObject> accessories = accessoryList();
+		CompletableFuture<JsonObject> attributes = attributeList();
+		return CompletableFuture.allOf(prices, auctions, minions, pets, accessories, attributes)
+				.handle((nothing, error) -> {
+					Priced priced = prices.join(); // without prices there is nothing to show
+					return new PvMarket(priced.prices(), value(auctions), PvJson.arr(value(minions), "list"), value(pets),
+							value(accessories), value(attributes), priced.saved());
+				});
+	}
+
+	private record Priced(PvMarket.Prices prices, boolean saved) {
+	}
+
+	private static Priced checked(Priced priced) {
+		if (priced.prices().size() == 0) {
+			throw new Problem("SkyPrizm sent no prices. Try again later.");
+		}
+		return priced;
+	}
+
 	/** The rest the Profile Analysis needs. A part that cannot be loaded stays empty; its areas then say so. */
 	public static CompletableFuture<PvExtras> extras(String profileId, String uuid) {
 		CompletableFuture<JsonObject> garden = part("garden|" + profileId, KEEP_MS, "/garden?profile=" + encode(profileId), "garden");
@@ -172,9 +203,13 @@ public final class PvApi {
 	}
 
 	private static HttpRequest.Builder request(String path) {
+		return request(URI.create(base() + path));
+	}
+
+	private static HttpRequest.Builder request(URI address) {
 		String version = FabricLoader.getInstance().getModContainer("parz")
 				.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
-		return HttpRequest.newBuilder(URI.create(base() + path))
+		return HttpRequest.newBuilder(address)
 				.timeout(Duration.ofSeconds(40))
 				.header("User-Agent", "ParzMod/" + version)
 				.header("Accept", "application/json")
@@ -213,7 +248,14 @@ public final class PvApi {
 				if (response.headers().firstValue("Content-Encoding").orElse("").equalsIgnoreCase("gzip")) {
 					text = new ByteArrayInputStream(new GZIPInputStream(text).readNBytes(MAX_BYTES));
 				}
-				return parse.apply(JsonParser.parseString(new String(text.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject());
+				JsonElement answer = JsonParser.parseString(new String(text.readAllBytes(), StandardCharsets.UTF_8));
+				if (answer.isJsonArray()) {
+					// a list is handed on as {"list": [...]}
+					JsonObject wrapped = new JsonObject();
+					wrapped.add("list", answer);
+					return parse.apply(wrapped);
+				}
+				return parse.apply(answer.getAsJsonObject());
 			} catch (Problem e) {
 				throw e;
 			} catch (Exception e) {
