@@ -336,8 +336,9 @@ public final class DashboardData {
 			Skill skill = skills.computeIfAbsent(e.key(), k -> new Skill());
 			skill.name = e.name();
 		}
-		// the old "Dungeons" floor counters (Catacombs Floor I-VII) are gone: floor runs count in Boss now
-		collections.values().removeIf(c -> "Dungeons".equals(c.category));
+		// the old "Dungeons" floor counters (Catacombs Floor I-VII) are gone: floor runs count in Boss now.
+		// Task lists read by earlier versions as collections go too (they made an own tab, "Master ➜")
+		collections.values().removeIf(c -> "Dungeons".equals(c.category) || isTaskEntry(c.name));
 		for (List<SkyBlockCatalog.Entry> list : SkyBlockCatalog.COLLECTIONS.values()) {
 			for (SkyBlockCatalog.Entry e : list) {
 				Collection c = collections.computeIfAbsent(e.key(), k -> new Collection());
@@ -348,6 +349,14 @@ public final class DashboardData {
 				}
 			}
 		}
+	}
+
+	/**
+	 * True for a line of a task list ("✔ Umber Collection IX", "✖ Chili Pepper Collection IX", as in the SkyBlock
+	 * Leveling menus): its title names collections, but it is not a collection.
+	 */
+	static boolean isTaskEntry(String name) {
+		return name != null && (name.startsWith("✔") || name.startsWith("✖"));
 	}
 
 	// ---- boss collections ---------------------------------------------------------

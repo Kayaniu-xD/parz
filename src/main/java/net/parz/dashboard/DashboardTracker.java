@@ -339,6 +339,9 @@ public final class DashboardTracker {
 			}
 
 			String name = clean(stack.getHoverName().getString()).trim();
+			if (DashboardData.isTaskEntry(name)) {
+				continue;
+			}
 			int tier = 0;
 			Matcher roman = ROMAN_TIER.matcher(name);
 			if (roman.matches()) {
