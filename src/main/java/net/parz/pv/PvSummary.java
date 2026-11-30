@@ -18,7 +18,12 @@ import static net.parz.pv.PvJson.str;
 /** The overview of one SkyBlock profile, as SkyPrizm calculates it. */
 public record PvSummary(String name, String uuid, String profileId, String profileName, Double networth, int level,
 		int magicalPower, String stage, String gameMode, boolean ironman, List<Progress> skills,
-		Map<String, Integer> skillCaps, List<Progress> slayers, int catacombs, List<Progress> classes) {
+		Map<String, Integer> skillCaps, List<Progress> slayers, int catacombs, List<Progress> classes,
+		List<Accessory> accessories) {
+
+	/** An accessory of the player's bag: its name (with the color codes of the game), id and rarity. */
+	public record Accessory(String name, String id, String rarity) {
+	}
 
 	/** A skill, slayer or dungeon class: its level and all the XP ever gained. */
 	public record Progress(String key, String name, int level, double xp) {
@@ -40,7 +45,18 @@ public record PvSummary(String name, String uuid, String profileId, String profi
 		return new PvSummary(str(json, "ign"), str(json, "uuid"), str(json, "profileId"), str(json, "profileName"), networth,
 				(int) num(summary, "skyblockLevel"), (int) num(summary, "magicalPower"), str(obj(summary, "stage"), "label"),
 				str(summary, "gameMode"), bool(summary, "isIronman"), progress(summary, "skills"), caps, progress(summary, "slayers"),
-				(int) num(summary, "catacombsLevel"), progress(summary, "dungeonClasses"));
+				(int) num(summary, "catacombsLevel"), progress(summary, "dungeonClasses"), accessories(summary));
+	}
+
+	private static List<Accessory> accessories(JsonObject json) {
+		List<Accessory> list = new ArrayList<>();
+		for (JsonElement element : arr(json, "accessories")) {
+			if (element.isJsonObject()) {
+				JsonObject entry = element.getAsJsonObject();
+				list.add(new Accessory(str(entry, "name"), str(entry, "internalName"), str(entry, "rarity")));
+			}
+		}
+		return list;
 	}
 
 	private static List<Progress> progress(JsonObject json, String key) {

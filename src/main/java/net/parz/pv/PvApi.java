@@ -87,6 +87,18 @@ public final class PvApi {
 		});
 	}
 
+	/** Every accessory there is, with the rules of its upgrade lines. An empty object if it cannot be loaded. */
+	public static CompletableFuture<JsonObject> accessoryList() {
+		return cached("accessories", KEEP_LISTS_MS, () -> send(request("/constants/accessories").GET(), "", json -> json))
+				.exceptionally(error -> new JsonObject());
+	}
+
+	/** Every attribute with its rarity and shard. An empty object if it cannot be loaded. */
+	public static CompletableFuture<JsonObject> attributeList() {
+		return part("attributes", KEEP_LISTS_MS, "/constants/fusion-attributes", "constants")
+				.exceptionally(error -> new JsonObject());
+	}
+
 	/** The rest the Profile Analysis needs. A part that cannot be loaded stays empty; its areas then say so. */
 	public static CompletableFuture<PvExtras> extras(String profileId, String uuid) {
 		CompletableFuture<JsonObject> garden = part("garden|" + profileId, KEEP_MS, "/garden?profile=" + encode(profileId), "garden");

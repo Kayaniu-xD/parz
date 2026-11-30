@@ -102,8 +102,14 @@ top right looks up the next name. Click **Profile** under the name to switch bet
 - **Dungeons**: Catacombs and class levels, and for every floor and Master Mode floor the runs, best score and
   personal best.
 
-A lookup sends the name of the player you asked for to skyprizm.com; nothing is sent unless you use the command. The
-other sections of the website are not in the viewer yet. Pet names, textures and levels come from the item repository of
+- **Combat**: combat skill, slayer XP, bestiary, mythological kills, reputation, kills, deaths, highest damage and
+  what the player killed and died to most.
+- **Mining** and **Foraging**: powders, whispers, perks and gifts, and the Heart of the Mountain and Heart of the Forest
+  as skill trees, for each of the five saved setups.
+- **Talismans**: magical power, the accessory bag by rarity, possible upgrades and missing accessories.
+- **Attributes**: every attribute with its tier and shards, per rarity.
+
+A lookup sends the name of the player you asked for to skyprizm.com; nothing is sent unless you use the command. Pet names, textures and levels come from the item repository of
 NotEnoughUpdates (MIT license).
 
 ### Custom pets menu (`/pets`)

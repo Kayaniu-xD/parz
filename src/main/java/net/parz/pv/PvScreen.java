@@ -44,22 +44,30 @@ public final class PvScreen extends Screen {
 
 	private static final int PANEL = 0xF0252B3B;
 	private static final int PANEL_EDGE = 0xFF5C6580;
-	private static final int BOX = 0xFF3A4157;
-	private static final int SLOT = 0xFF11141C;
-	private static final int HOVER = 0xFF5A6280;
-	private static final int TEXT = 0xFFFFFFFF;
-	private static final int DIM = 0xFFA6ADC4;
-	private static final int GOLD = 0xFFFFD24A;
+	static final int BOX = 0xFF3A4157;
+	static final int SLOT = 0xFF11141C;
+	static final int HOVER = 0xFF5A6280;
+	static final int TEXT = 0xFFFFFFFF;
+	static final int DIM = 0xFFA6ADC4;
+	static final int GOLD = 0xFFFFD24A;
 	private static final int GREEN = 0xFF4CD08A;
 	private static final int RED = 0xFFFF7070;
 	private static final int PURPLE = 0xFF8E7CF0;
 
-	private static final String[] TABS = {"Overview", "Analysis", "Skills", "Inventory", "Pets", "Slayers", "Dungeons"};
+	/** The tabs, in rows of {@link #TABS_PER_ROW}. */
+	private static final String[] TABS = {"Overview", "Analysis", "Skills", "Inventory", "Pets", "Slayers", "Dungeons",
+			"Combat", "Mining", "Foraging", "Talismans", "Attributes"};
+	private static final int TABS_PER_ROW = 7;
 	private static final int SKILLS = 2;
 	private static final int INVENTORY = 3;
 	private static final int PETS = 4;
 	private static final int SLAYERS = 5;
 	private static final int DUNGEONS = 6;
+	private static final int COMBAT = 7;
+	private static final int MINING = 8;
+	private static final int FORAGING = 9;
+	private static final int ACCESSORIES = 10;
+	private static final int ATTRIBUTES = 11;
 	private static final int CELL = 18;
 	private static final int MAX_FOUND = 270;
 
@@ -77,13 +85,14 @@ public final class PvScreen extends Screen {
 	private final String profile;
 	private int tab;
 
-	private PvSummary summary;
-	private PvDetails details;
+	PvSummary summary;
+	PvDetails details;
 	private PvAnalysis.Reference reference;
 	private PvAnalysis.Result analysis;
 	/** The garden, museum and lists of the analysis; asked for when the analysis is opened. */
 	private PvExtras extras;
 	private boolean askedExtras = false;
+	private boolean analysisFailed = false;
 	/** The area of the analysis that is shown in full, or null for the overview. */
 	private String area;
 	private String problem;
@@ -109,14 +118,15 @@ public final class PvScreen extends Screen {
 	private int w;
 	private int h;
 	/** The part that shows the tab and scrolls. */
-	private int cx;
-	private int cy;
-	private int cw;
-	private int ch;
+	int cx;
+	int cy;
+	int cw;
+	int ch;
+	private final PvPages pages = new PvPages(this);
 
 	private int mouseX;
 	private int mouseY;
-	private List<Component> tooltip;
+	List<Component> tooltip;
 	private ItemStack tooltipItem;
 
 	public PvScreen(String player) {
@@ -133,13 +143,13 @@ public final class PvScreen extends Screen {
 	@Override
 	protected void init() {
 		w = Math.min(this.width - 8, 430);
-		h = Math.min(this.height - 8, 250);
+		h = Math.min(this.height - 8, 266);
 		px = (this.width - w) / 2;
 		py = (this.height - h) / 2;
 		cx = px + 8;
-		cy = py + 49;
+		cy = py + 66;
 		cw = w - 22;
-		ch = h - 49 - 15;
+		ch = h - 66 - 15;
 
 		String typed = search == null ? "" : search.getValue();
 		search = new EditBox(this.font, px + w - 118, py + 7, 110, 16, Component.literal("Player"));
@@ -221,7 +231,12 @@ public final class PvScreen extends Screen {
 				case INVENTORY -> inventory(g, y, top);
 				case PETS -> pets(g, y, top);
 				case SLAYERS -> slayers(g, y);
-				default -> dungeons(g, y);
+				case DUNGEONS -> dungeons(g, y);
+				case COMBAT -> pages.combat(g, y, top);
+				case MINING -> pages.mining(g, y, top);
+				case FORAGING -> pages.foraging(g, y, top);
+				case ACCESSORIES -> pages.accessories(g, y, top);
+				default -> pages.attributes(g, y, top);
 			};
 			g.disableScissor();
 			if (contentHeight > height) {
@@ -301,10 +316,10 @@ public final class PvScreen extends Screen {
 	}
 
 	private void tabs(GuiGraphicsExtractor g) {
-		int width = (w - 16) / TABS.length;
+		int width = (w - 16) / TABS_PER_ROW;
 		for (int i = 0; i < TABS.length; i++) {
-			int x = px + 8 + i * width;
-			int y = py + 30;
+			int x = px + 8 + i % TABS_PER_ROW * width;
+			int y = py + 30 + i / TABS_PER_ROW * 17;
 			g.fill(x, y, x + width - 2, y + 15, i == tab ? 0xFF6A7088 : inside(x, y, width - 2, 15) ? HOVER : BOX);
 			g.centeredText(font, fit(TABS[i], width - 3), x + (width - 2) / 2, y + 4, TEXT);
 			if (i == tab) {
@@ -401,30 +416,35 @@ public final class PvScreen extends Screen {
 
 	// ---- profile analysis ----------------------------------------------------------------------
 
-	private int analysis(GuiGraphicsExtractor g, int y, int top) {
+	/** The analysis of the profile, or null while its data is loading (it is asked for on the first call). */
+	PvAnalysis.Result analysisResult() {
 		if (details == null || reference == null) {
-			return waiting(g, y);
+			return null;
 		}
 		if (!askedExtras) {
 			askedExtras = true;
-			Minecraft client = Minecraft.getInstance();
-			PvApi.extras(details.profileId(), summary.uuid()).whenComplete((answer, error) -> client.execute(() -> {
-				extras = answer != null ? answer : new PvExtras(new com.google.gson.JsonObject(), new com.google.gson.JsonObject(),
-						new com.google.gson.JsonObject(), new com.google.gson.JsonObject(), new com.google.gson.JsonObject());
-			}));
+			later(PvApi.extras(details.profileId(), summary.uuid()), answer -> extras = answer);
 		}
-		if (extras == null) {
-			g.text(font, "Loading garden, museum and collections ...", cx, y + 2, DIM, false);
-			return 14;
-		}
-		if (analysis == null) {
+		if (analysis == null && extras != null && !analysisFailed) {
 			try {
 				analysis = PvAnalysis.analyse(summary, details, reference, extras);
 			} catch (RuntimeException e) {
 				net.parz.Debug.error("profile analysis", e);
-				g.text(font, "This profile could not be analysed.", cx, y + 2, RED, false);
-				return 14;
+				net.parz.ParzClient.LOGGER.warn("Profile analysis failed", e);
+				analysisFailed = true;
 			}
+		}
+		return analysis;
+	}
+
+	private int analysis(GuiGraphicsExtractor g, int y, int top) {
+		if (details == null || reference == null) {
+			return waiting(g, y);
+		}
+		if (analysisResult() == null) {
+			g.text(font, analysisFailed ? "This profile could not be analysed." : "Loading garden, museum and collections ...",
+					cx, y + 2, analysisFailed ? RED : DIM, false);
+			return 14;
 		}
 		if (area != null) {
 			for (PvAnalysis.Card card : analysis.cards()) {
@@ -537,34 +557,7 @@ public final class PvScreen extends Screen {
 			bar(g, cx + cw - 90, y + 3, 90, metric.value(), metric.value() >= 1 ? GOLD : GREEN);
 			y += 11;
 		}
-		int boxW = (cw - 4) / 2;
-		for (PvAnalysis.Group group : card.groups()) {
-			y += 5;
-			g.text(font, group.title(), cx, y, GOLD, false);
-			right(g, group.finished() + " / " + group.entries().size(), cx + cw - 4, y, DIM);
-			y += 12;
-			List<PvAnalysis.Entry> entries = group.entries();
-			for (int i = 0; i < entries.size(); i++) {
-				int x = cx + (i % 2) * (boxW + 4);
-				int by = y + (i / 2) * 17;
-				if (by <= top - 17 || by >= cy + ch) {
-					continue;
-				}
-				PvAnalysis.Entry entry = entries.get(i);
-				boolean complete = entry.value() >= 1;
-				g.fill(x, by, x + boxW, by + 15, complete ? 0xFF2C5A47 : BOX);
-				int textWidth = font.width(entry.text());
-				g.text(font, fit(entry.name(), boxW - Math.min(textWidth, boxW / 2) - 10), x + 3, by + 3, complete ? TEXT : DIM, false);
-				right(g, fit(entry.text(), boxW / 2 + 10), x + boxW - 3, by + 3, complete ? TEXT : DIM);
-				if (!complete && entry.value() > 0) {
-					g.fill(x, by + 13, x + (int) (boxW * entry.value()), by + 15, GREEN);
-				}
-				if (hovered(x, by, boxW, 15)) {
-					tooltip = List.of(Component.literal(entry.name()), Component.literal("§7" + entry.text()));
-				}
-			}
-			y += (entries.size() + 1) / 2 * 17;
-		}
+		y = groups(g, y, top, card.groups());
 		return y - start + 4;
 	}
 
@@ -727,7 +720,7 @@ public final class PvScreen extends Screen {
 			PvLevels.Step step = PvLevels.skill(skill.key(), skill.level(), summary.skillCaps().getOrDefault(skill.key(), 0), skill.xp());
 			String xp = step.maxed() ? "+" + compact(step.into()) + " XP over the cap"
 					: compact(step.into()) + " / " + compact(step.needed()) + " XP";
-			progress(g, cx + (i % 2) * (boxW + 4), y + 28 + (i / 2) * 32, boxW, skillIcon(skill.key()),
+			progressBox(g, cx + (i % 2) * (boxW + 4), y + 28 + (i / 2) * 32, boxW, skillIcon(skill.key()),
 					PvPets.title(skill.key()), "Lvl " + step.level() + (step.maxed() ? " (MAX)" : ""), xp,
 					step.maxed() ? 1 : step.fraction(), step.maxed());
 			if (hovered(cx + (i % 2) * (boxW + 4), y + 28 + (i / 2) * 32, boxW, 30)) {
@@ -738,7 +731,7 @@ public final class PvScreen extends Screen {
 	}
 
 	/** A box with an icon, a name, a level, a line of text and a bar. */
-	private void progress(GuiGraphicsExtractor g, int x, int y, int width, Item icon, String name, String level, String text,
+	void progressBox(GuiGraphicsExtractor g, int x, int y, int width, Item icon, String name, String level, String text,
 			double fraction, boolean maxed) {
 		g.fill(x, y, x + width, y + 30, BOX);
 		g.item(new ItemStack(icon), x + 3, y + 5);
@@ -833,7 +826,7 @@ public final class PvScreen extends Screen {
 	private int dungeons(GuiGraphicsExtractor g, int y) {
 		int top = y;
 		PvLevels.Step cata = details == null ? null : PvLevels.dungeon(details.catacombsXp());
-		progress(g, cx, y, cw, Items.SKELETON_SKULL, "Catacombs",
+		progressBox(g, cx, y, cw, Items.SKELETON_SKULL, "Catacombs",
 				cata == null ? "Lvl " + summary.catacombs() : level(cata),
 				cata == null ? "..." : compact(cata.into()) + " / " + compact(cata.needed()) + " XP"
 						+ (cata.maxed() ? " to overflow level " + (cata.level() + 1) : ""),
@@ -852,7 +845,7 @@ public final class PvScreen extends Screen {
 			for (int i = 0; i < summary.classes().size(); i++) {
 				PvSummary.Progress one = summary.classes().get(i);
 				PvLevels.Step step = PvLevels.dungeon(one.xp());
-				progress(g, cx + (i % 2) * (boxW + 4), y + (i / 2) * 32, boxW, classIcon(one.key()), PvPets.title(one.key()),
+				progressBox(g, cx + (i % 2) * (boxW + 4), y + (i / 2) * 32, boxW, classIcon(one.key()), PvPets.title(one.key()),
 						level(step), compact(step.into()) + " / " + compact(step.needed()) + " XP", step.fraction(), step.maxed());
 			}
 			y += (summary.classes().size() + 1) / 2 * 32 + 2;
@@ -1156,15 +1149,93 @@ public final class PvScreen extends Screen {
 		}
 	}
 
+	// ---- shared by the tabs --------------------------------------------------------------------
+
+	/** Lists in two columns: a title with "done / all", then every thing with its state. Returns where they end. */
+	int groups(GuiGraphicsExtractor g, int y, int top, List<PvAnalysis.Group> groups) {
+		int boxW = (cw - 4) / 2;
+		for (PvAnalysis.Group group : groups) {
+			y += 5;
+			g.text(font, group.title(), cx, y, GOLD, false);
+			// a list without states (kills, owned accessories) has no count of finished things
+			boolean counted = group.entries().stream().anyMatch(entry -> !entry.text().isEmpty() && entry.value() > 0
+					|| entry.text().equals("Missing"));
+			right(g, counted ? group.finished() + " / " + group.entries().size() : String.valueOf(group.entries().size()),
+					cx + cw - 4, y, DIM);
+			y += 12;
+			List<PvAnalysis.Entry> entries = group.entries();
+			for (int i = 0; i < entries.size(); i++) {
+				int x = cx + (i % 2) * (boxW + 4);
+				int by = y + (i / 2) * 17;
+				if (by <= top - 17 || by >= cy + ch) {
+					continue;
+				}
+				PvAnalysis.Entry entry = entries.get(i);
+				boolean complete = entry.value() >= 1 && !entry.text().isEmpty();
+				g.fill(x, by, x + boxW, by + 15, complete ? 0xFF2C5A47 : BOX);
+				// the name and the state share the box without running into each other
+				int stateWidth = Math.min(font.width(entry.text()), boxW / 2);
+				g.text(font, fit(entry.name(), boxW - stateWidth - (stateWidth > 0 ? 12 : 6)), x + 3, by + 3,
+						complete || entry.text().isEmpty() ? TEXT : DIM, false);
+				if (stateWidth > 0) {
+					right(g, fit(entry.text(), boxW / 2), x + boxW - 3, by + 3, complete ? TEXT : DIM);
+				}
+				if (!complete && entry.value() > 0 && entry.value() < 1) {
+					g.fill(x, by + 13, x + (int) (boxW * entry.value()), by + 15, GREEN);
+				}
+				if (hovered(x, by, boxW, 15)) {
+					tooltip = entry.text().isEmpty() ? List.of(Component.literal(entry.name()))
+							: List.of(Component.literal(entry.name()), Component.literal("§7" + entry.text()));
+				}
+			}
+			y += (entries.size() + 1) / 2 * 17;
+		}
+		return y;
+	}
+
+	/** Small boxes with a label and a value, three in a row. Returns where they end. */
+	int statBoxes(GuiGraphicsExtractor g, int y, List<String[]> stats) {
+		int width = (cw - 8) / 3;
+		for (int i = 0; i < stats.size(); i++) {
+			int x = cx + (i % 3) * (width + 4);
+			int by = y + (i / 3) * 27;
+			g.fill(x, by, x + width, by + 25, BOX);
+			g.text(font, fit(stats.get(i)[0], width - 8), x + 4, by + 3, DIM, false);
+			g.text(font, fit(stats.get(i)[1], width - 8), x + 4, by + 14, TEXT, false);
+			if (hovered(x, by, width, 25)) {
+				tooltip = List.of(Component.literal(stats.get(i)[0]), Component.literal("§7" + stats.get(i)[1]));
+			}
+		}
+		return y + (stats.size() + 2) / 3 * 27 + 2;
+	}
+
+	/** Runs the consumer on the game thread when the answer is there. */
+	<T> void later(java.util.concurrent.CompletableFuture<T> answer, java.util.function.Consumer<T> use) {
+		Minecraft client = Minecraft.getInstance();
+		answer.whenComplete((value, error) -> client.execute(() -> {
+			if (error == null) {
+				use.accept(value);
+			}
+		}));
+	}
+
+	net.minecraft.client.gui.Font font() {
+		return font;
+	}
+
+	void text(GuiGraphicsExtractor g, String text, int x, int y, int color) {
+		g.text(font, text, x, y, color, false);
+	}
+
 	// ---- helpers -------------------------------------------------------------------------------
 
-	private int waiting(GuiGraphicsExtractor g, int y) {
+	int waiting(GuiGraphicsExtractor g, int y) {
 		g.text(font, problem != null ? problem : "Loading ...", cx, y + 2, problem != null ? RED : DIM, false);
 		return 14;
 	}
 
 	/** A clickable place inside the scrolling part: only where it is visible. */
-	private void area(int x, int y, int width, int height, int top, Runnable action) {
+	void area(int x, int y, int width, int height, int top, Runnable action) {
 		int from = Math.max(y, top);
 		int to = Math.min(y + height, cy + ch);
 		if (to > from) {
@@ -1177,12 +1248,12 @@ public final class PvScreen extends Screen {
 	}
 
 	/** The mouse is over this place of the scrolling part. */
-	private boolean hovered(int x, int y, int width, int height) {
+	boolean hovered(int x, int y, int width, int height) {
 		int top = tab == INVENTORY && details != null ? cy + 20 : cy;
 		return mouseY >= top && mouseY < cy + ch && inside(x, y, width, height);
 	}
 
-	private void right(GuiGraphicsExtractor g, String text, int rightEdge, int y, int color) {
+	void right(GuiGraphicsExtractor g, String text, int rightEdge, int y, int color) {
 		g.text(font, text, rightEdge - font.width(text), y, color, false);
 	}
 
@@ -1194,7 +1265,7 @@ public final class PvScreen extends Screen {
 		}
 	}
 
-	private String fit(String text, int width) {
+	String fit(String text, int width) {
 		return font.width(text) <= width ? text : font.plainSubstrByWidth(text, width - font.width("...")) + "...";
 	}
 
@@ -1202,11 +1273,11 @@ public final class PvScreen extends Screen {
 		return text.isEmpty() ? "-" : text;
 	}
 
-	private static String whole(double value) {
+	static String whole(double value) {
 		return String.format(Locale.US, "%,d", (long) value);
 	}
 
-	private static String compact(double value) {
+	static String compact(double value) {
 		if (value >= 1e12) {
 			return String.format(Locale.US, "%.2fT", value / 1e12);
 		}
