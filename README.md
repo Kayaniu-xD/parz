@@ -124,7 +124,7 @@ top right looks up the next name. Click **Profile** under the name to switch bet
 - **Combat**: combat skill, slayer XP, bestiary, mythological kills, reputation, kills, deaths, highest damage and
   what the player killed and died to most.
 - **Mining** and **Foraging**: powders, whispers, perks and gifts, and the Heart of the Mountain and Heart of the Forest
-  as skill trees, for each of the five saved setups.
+  as skill trees, for each of the five saved setups. The whispers show what is left and what the shown setup has spent.
 - **Talismans**: magical power, the accessory bag by rarity, possible upgrades and missing accessories (the cheapest
   first, with their price; those that are not sold at the end).
 - **Attributes**: every attribute with its tier and shards, per rarity.

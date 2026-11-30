@@ -192,19 +192,28 @@ final class PvPages {
 		JsonObject foraging = obj(member, "foraging");
 		JsonObject core = first(obj(member, "foraging_core"), obj(player, "foraging_core"), obj(foraging, "foraging_core"));
 		JsonObject gifts = first(obj(member, "tree_gifts"), obj(player, "tree_gifts"), obj(foraging, "tree_gifts"));
-		JsonObject forest = obj(obj(core, "whispers"), "forest");
-		double forestTotal = has(forest, "total") ? num(forest, "total")
-				: num(core, "forests_whispers") + num(core, "forests_whispers_spent");
-		y = screen.statBoxes(g, y, List.of(
-				new String[]{"Foraging level cap", screen.summary.skillCaps().getOrDefault("foraging", 0) + " / 57"},
-				new String[]{"Agatha power", PvScreen.whole(num(perks, "agatha_power")) + " / 5"},
-				new String[]{"Agatha mangrove fortune", PvScreen.whole(num(perks, "agatha_mangrove_fortune")) + " / 50"},
-				new String[]{"Agatha fig fortune", PvScreen.whole(num(perks, "agatha_fig_fortune")) + " / 50"},
-				new String[]{"Forest whispers", PvScreen.compact(forestTotal)},
-				new String[]{"Desert whispers", PvScreen.compact(num(obj(obj(core, "whispers"), "desert"), "total"))},
-				new String[]{"Fig gifts", PvScreen.whole(num(gifts, "FIG"))},
-				new String[]{"Mangrove gifts", PvScreen.whole(num(gifts, "MANGROVE"))},
-				new String[]{"Helix gifts", PvScreen.whole(num(gifts, "HELIX"))}));
+		List<String[]> stats = new ArrayList<>();
+		stats.add(new String[]{"Foraging level cap", screen.summary.skillCaps().getOrDefault("foraging", 0) + " / 57"});
+		stats.add(new String[]{"Agatha power", PvScreen.whole(num(perks, "agatha_power")) + " / 5"});
+		stats.add(new String[]{"Agatha mangrove fortune", PvScreen.whole(num(perks, "agatha_mangrove_fortune")) + " / 50"});
+		stats.add(new String[]{"Agatha fig fortune", PvScreen.whole(num(perks, "agatha_fig_fortune")) + " / 50"});
+		// the game keeps all whispers ever earned, and what each setup of the tree has spent of them
+		int shown = shownLoadout(obj(member, "skill_tree"), "foraging");
+		for (String kind : new String[]{"forest", "desert"}) {
+			JsonObject whispers = obj(obj(core, "whispers"), kind);
+			double spent = num(obj(whispers, String.valueOf(shown)), "spent");
+			double unspent = Math.max(0, num(whispers, "total") - spent);
+			if (kind.equals("forest") && !has(whispers, "total")) {
+				// older data keeps the unspent and the spent ones apart
+				unspent = num(core, "forests_whispers");
+				spent = num(core, "forests_whispers_spent");
+			}
+			stats.add(new String[]{PvPets.title(kind) + " whispers", PvAnalysis.number(unspent) + " (" + PvAnalysis.number(spent) + " spent)"});
+		}
+		stats.add(new String[]{"Fig gifts", PvScreen.whole(num(gifts, "FIG"))});
+		stats.add(new String[]{"Mangrove gifts", PvScreen.whole(num(gifts, "MANGROVE"))});
+		stats.add(new String[]{"Helix gifts", PvScreen.whole(num(gifts, "HELIX"))});
+		y = screen.statBoxes(g, y, stats);
 		y = tree(g, y, top, "foraging", "Heart of the Forest", "HOTF");
 		PvAnalysis.Result result = screen.analysisResult();
 		PvAnalysis.Card card = result == null ? null : card(result, "foraging");
@@ -212,6 +221,12 @@ final class PvPages {
 			y = screen.groups(g, y, top, card.groups());
 		}
 		return y - start;
+	}
+
+	/** The setup of a skill tree that is shown: the one clicked, otherwise the one in use. */
+	private int shownLoadout(JsonObject tree, String skill) {
+		int clicked = loadouts.getOrDefault(skill, 0);
+		return clicked != 0 ? clicked : Math.max(1, (int) num(obj(tree, "selected_skill_tree_slot"), skill));
 	}
 
 	/** A skill tree like in the game: the highest tier at the top, one item per perk. Returns the height below it. */
@@ -231,9 +246,7 @@ final class PvPages {
 				tier = i + 1;
 			}
 		}
-		int active = Math.max(1, (int) num(obj(tree, "selected_skill_tree_slot"), skill));
-		int shown = loadouts.getOrDefault(skill, 0);
-		shown = shown == 0 ? active : shown;
+		int shown = shownLoadout(tree, skill);
 		JsonObject levels = obj(obj(tree, "nodes"), shown == 1 ? skill : skill + "_" + shown);
 		String selected = str(obj(tree, "selected_ability"), skill);
 
