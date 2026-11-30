@@ -72,6 +72,13 @@ public final class PvScreen extends Screen {
 	private static final int UPGRADES = 13;
 	private static final int CELL = 18;
 	private static final int MAX_FOUND = 270;
+	/** The part of the game window the menu takes, in width and in height. */
+	private static final double SHARE = 0.7;
+	/** The smallest and largest size of the menu, in its own units. */
+	private static final int MIN_W = 400;
+	private static final int MIN_H = 232;
+	private static final int MAX_W = 640;
+	private static final int MAX_H = 390;
 
 	private record Area(int x, int y, int w, int h, Runnable action) {
 	}
@@ -150,17 +157,20 @@ public final class PvScreen extends Screen {
 
 	@Override
 	protected void init() {
-		// the window fills most of the screen whatever the GUI scale is: it counts in its own units, each a whole
-		// number of pixels (so the text stays sharp), at least as large as the screen leaves room for 560 x 320
+		// the menu takes the same share of the game window whatever its size and the GUI scale are. It counts in its
+		// own units, each a whole number of pixels (so the text stays sharp): the larger the window, the larger they
+		// are. A very small window leaves less room around the menu, so that everything still fits into it
 		var window = Minecraft.getInstance().getWindow();
 		double gui = window.getGuiScale();
-		int fits = (int) Math.floor(Math.min(window.getWidth() / 570.0, window.getHeight() / 328.0));
+		int fits = (int) Math.floor(SHARE * Math.min(window.getWidth() / (double) MIN_W, window.getHeight() / (double) MIN_H));
 		int pixels = Math.max(fits, (int) Math.min(2, gui));
 		zoom = (float) (pixels / gui);
 		int wide = (int) (this.width / zoom);
 		int high = (int) (this.height / zoom);
-		w = Math.min(wide - 8, 640);
-		h = Math.min(high - 8, 390);
+		w = Math.min(Math.max((int) Math.round(wide * SHARE), MIN_W), wide - 8);
+		h = Math.min(Math.max((int) Math.round(high * SHARE), MIN_H), high - 8);
+		w = Math.min(w, MAX_W);
+		h = Math.min(h, MAX_H);
 		px = (wide - w) / 2;
 		py = (high - h) / 2;
 		cx = px + 8;
