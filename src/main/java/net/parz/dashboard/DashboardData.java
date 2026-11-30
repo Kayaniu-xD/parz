@@ -59,6 +59,8 @@ public final class DashboardData {
 	public Map<String, String> categorySummary = new HashMap<>();
 	/** Minecraft name the skills and collections belong to. */
 	public String username = "";
+	/** SkyBlock profile of the data last loaded from the website, empty if none was loaded. */
+	public String profileId = "";
 	/** Pets seen in the /pets menu, per page ("1", "2", ...). A page is replaced when it is scanned again. */
 	public Map<String, List<OwnedPet>> petPages = new LinkedHashMap<>();
 	/** Number of pages of the pets menu when it was last scanned. */
@@ -197,9 +199,41 @@ public final class DashboardData {
 		 * the Boss menu in /collections sets the exact values (tier included) again.
 		 */
 		public void addKills(double amount) {
+			if (BOSS_TIERS.containsKey(name)) {
+				setKills(current + amount);
+				return;
+			}
 			current = Math.max(0, current + amount);
 			total = current;
 			if (needed > 0) {
+				percent = Math.min(100, current / needed * 100);
+			}
+		}
+
+		/** Sets the count of a boss collection and works out its tier from the boss tiers. */
+		public void setKills(double kills) {
+			current = Math.max(0, kills);
+			total = current;
+			int[] tiers = BOSS_TIERS.get(name);
+			if (tiers == null) {
+				return;
+			}
+			int tier = 0;
+			while (tier < tiers.length && current >= tiers[tier]) {
+				tier++;
+			}
+			tierNumber = tier;
+			if (current <= 0) {
+				status = "LOCKED";
+				needed = tiers[0];
+				percent = 0;
+			} else if (tier >= tiers.length) {
+				status = "MAXED";
+				needed = 0;
+				percent = 100;
+			} else {
+				status = "PROGRESS";
+				needed = tiers[tier];
 				percent = Math.min(100, current / needed * 100);
 			}
 		}
@@ -211,6 +245,9 @@ public final class DashboardData {
 		}
 
 		public int maxTier() {
+			if (BOSS_CATEGORY.equals(category) && BOSS_TIERS.containsKey(name)) {
+				return BOSS_TIERS.get(name).length;
+			}
 			HypixelResources.CollectionInfo info = HypixelResources.collection(name);
 			return info != null ? info.maxTier() : -1;
 		}
@@ -277,6 +314,7 @@ public final class DashboardData {
 			data.categorySummary.clear();
 			data.petPages.clear();
 			data.petPageCount = 0;
+			data.profileId = "";
 			CAPTURED_ITEMS.clear();
 			ICON_DECODE_FAILED.clear();
 			data.fillCatalog();
@@ -319,6 +357,23 @@ public final class DashboardData {
 	public static final List<String> FLOOR_BOSSES = List.of("Bonzo", "Scarf", "The Professor", "Thorn", "Livid", "Sadan", "Necron");
 	/** Display order in the Boss tab: the floor bosses first, Kuudra at the end. */
 	public static final List<String> BOSS_ORDER = List.of("Bonzo", "Scarf", "The Professor", "Thorn", "Livid", "Sadan", "Necron", "Kuudra");
+
+	/** The count each tier of a boss collection needs (as SkyPrizm lists them). */
+	private static final Map<String, int[]> BOSS_TIERS = Map.of(
+			"Bonzo", new int[]{25, 50, 100, 150, 250, 1000},
+			"Scarf", new int[]{25, 50, 100, 150, 250, 1000},
+			"The Professor", new int[]{25, 50, 100, 150, 250, 1000},
+			"Thorn", new int[]{50, 100, 150, 250, 400, 1000},
+			"Livid", new int[]{50, 100, 150, 250, 500, 750, 1000},
+			"Sadan", new int[]{50, 100, 150, 250, 500, 750, 1000},
+			"Necron", new int[]{50, 100, 150, 250, 500, 750, 1000},
+			"Kuudra", new int[]{10, 100, 500, 2000, 5000});
+
+	/** The count that maxes a boss collection, 0 if unknown. */
+	public static int lastBossTier(String name) {
+		int[] tiers = BOSS_TIERS.get(name);
+		return tiers == null ? 0 : tiers[tiers.length - 1];
+	}
 
 	/** Position of a boss in the Boss tab (unknown bosses come after Kuudra). */
 	public static int bossIndex(String name) {

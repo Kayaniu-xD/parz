@@ -62,7 +62,10 @@ The glass pane in the top left corner of the `/skyblockmenu` can be replaced by 
 
 ### Dashboard and HUD trackers (`/pz dash`, `/pz hud`)
 The dashboard lists your SkyBlock skills and collections as cards. The data comes from the menus of the game:
-open `/skills` and `/collections` once and Parz reads them. Afterwards:
+open `/skills` and `/collections` once and Parz reads them. Opening `/pz dash` also loads your skills, collections and
+boss collections from [SkyPrizm](https://skyprizm.com/), so they are there without opening those menus (SkyPrizm gets
+your Minecraft name; the setting **Load from SkyPrizm** turns this off). What the game showed more recently is kept.
+Afterwards:
 
 - **Live collections**: collections go up while you play. Parz counts items you pick up and items that go into
   your sacks (read from the `[Sacks]` chat message). Enchanted items count as the items they are made of.
@@ -115,7 +118,8 @@ top right looks up the next name. Click **Profile** under the name to switch bet
   taming cap, fast travel, consumables and the essence shop. Pick a target level and it works out the cheapest way
   there with the current prices of SkyPrizm.
 
-A lookup sends the name of the player you asked for to skyprizm.com; nothing is sent unless you use the command. Pet names, textures and levels come from the item repository of
+A lookup sends the name of the player you asked for to skyprizm.com; nothing is sent unless you use the command or open `/pz dash`
+(see above). Pet names, textures and levels come from the item repository of
 NotEnoughUpdates (MIT license).
 
 ### Custom pets menu (`/pets`)

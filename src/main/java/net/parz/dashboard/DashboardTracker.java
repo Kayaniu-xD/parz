@@ -51,6 +51,8 @@ public final class DashboardTracker {
 	private static final Pattern CATEGORY_UNLOCKED = Pattern.compile("Collections Unlocked: ([\\d.,]+)%");
 	private static final Pattern ROMAN_TIER = Pattern.compile("^(.*?) ([IVXLCDM]+)$");
 	private static final Pattern FORMATTING = Pattern.compile("§.");
+	/** Tab list: "Profile: Mango" (a symbol of the game mode may follow). */
+	private static final Pattern TAB_PROFILE = Pattern.compile("^\\s*Profile: ([A-Za-z]+)");
 
 	/** XP/h window. */
 	private static final long RATE_WINDOW_MS = 10 * 60_000L;
@@ -63,6 +65,8 @@ public final class DashboardTracker {
 	private static long lastSaveMs = 0;
 	private static long lastPlaytimeTick = 0;
 	private static long lastPlaytimeSave = 0;
+	/** The SkyBlock profile the tab list named last, empty if it never did. */
+	private static String profileName = "";
 	/** "collections" / "skills" while that menu is open, otherwise null. */
 	private static String openMenu = null;
 
@@ -141,7 +145,12 @@ public final class DashboardTracker {
 			if (name == null) {
 				continue;
 			}
-			Matcher m = TAB_SKILL.matcher(clean(name.getString()));
+			String line = clean(name.getString());
+			Matcher profile = TAB_PROFILE.matcher(line);
+			if (profile.find()) {
+				profileName = profile.group(1);
+			}
+			Matcher m = TAB_SKILL.matcher(line);
 			while (m.find()) {
 				DashboardData.Skill skill = skill(m.group(1));
 				skill.level = parseLevel(m.group(2));
@@ -156,6 +165,11 @@ public final class DashboardTracker {
 				dirty = true;
 			}
 		}
+	}
+
+	/** The SkyBlock profile being played, as far as the tab list told it. */
+	public static String profileName() {
+		return profileName;
 	}
 
 	// ---- skills: action bar (XP gains, XP/h) -----------------------------------------

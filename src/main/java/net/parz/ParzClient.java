@@ -191,7 +191,7 @@ public class ParzClient implements ClientModInitializer {
 	/** Every command with a short description; the command is clickable and runs when you click it. */
 	private static final String[][] COMMANDS = {
 			{"pz", "Opens the settings menu"},
-			{"pz dash", "Opens the dashboard with your skills, collections and playtime"},
+			{"pz dash", "Opens the dashboard with your skills, collections and playtime (loaded from skyprizm.com)"},
 			{"pz hud", "Move and resize the HUD elements (trackers, dungeon map, trophy frogs)"},
 			{"pz dungeon", "Shows what the dungeon scanner sees right now (for bug reports)"},
 			{"pz nucleus", "Shows the Nucleus slot machine as a test (add 'alloy' for the jackpot)"},

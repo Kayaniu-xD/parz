@@ -9,6 +9,7 @@ import net.parz.dashboard.DashboardData;
 import net.parz.dashboard.DashboardData.Skill;
 import net.parz.dashboard.DashboardTracker;
 import net.parz.dashboard.PlaytimeFormat;
+import net.parz.dashboard.ProfileSync;
 import net.parz.hud.HudTrackers;
 
 import java.util.ArrayList;
@@ -101,7 +102,7 @@ public class DashboardScreen extends Screen {
 		conX2 = px + pw - 8;
 		conY1 = py + 44;
 		conY2 = py + ph - 18;
-
+		ProfileSync.refresh();
 	}
 
 	private void switchTab(String newTab) {
@@ -164,11 +165,17 @@ public class DashboardScreen extends Screen {
 		scroll = clamp(scroll, 0, maxScroll);
 		drawScrollbar(graphics, conX2 - 5, top + 2, conY2 - 2, viewH);
 
-		// footer hint
+		// footer: where the data comes from, and a hint
 		String hint = grid
 				? "Click a card to pin/unpin it on your HUD  -  /pz hud to move HUD trackers"
 				: "Stats are saved automatically";
-		graphics.text(font, trim(hint, pw - 16), px + 8, py + ph - 13, TEXT_DIM, true);
+		String source = ProfileSync.status();
+		if (!source.isEmpty()) {
+			String both = source + "   |   " + (grid ? "Click a card to pin it to your HUD" : hint);
+			hint = ProfileSync.failed() || font.width(both) > pw - 16 ? source : both;
+		}
+		graphics.text(font, trim(hint, pw - 16), px + 8, py + ph - 13,
+				!source.isEmpty() && ProfileSync.failed() ? RED : TEXT_DIM, true);
 	}
 
 	private void drawTabs(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

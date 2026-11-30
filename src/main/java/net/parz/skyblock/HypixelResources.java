@@ -35,7 +35,8 @@ public final class HypixelResources {
 	private static final Path COLLECTIONS_CACHE = CONFIG.resolve("parz-hypixel-collections.json");
 	private static final Path SKILLS_CACHE = CONFIG.resolve("parz-hypixel-skills.json");
 
-	public record CollectionInfo(String name, String category, int maxTier, long[] tierAmounts) {
+	/** id: the item id the API counts the collection under, e.g. "INK_SACK:3". */
+	public record CollectionInfo(String id, String name, String category, int maxTier, long[] tierAmounts) {
 		public long maxAmount() {
 			return tierAmounts.length == 0 ? 0 : tierAmounts[tierAmounts.length - 1];
 		}
@@ -148,7 +149,7 @@ public final class HypixelResources {
 					}
 				}
 				long[] array = amounts.stream().mapToLong(Long::longValue).toArray();
-				result.put(name.toLowerCase(Locale.ROOT), new CollectionInfo(name, categoryName,
+				result.put(name.toLowerCase(Locale.ROOT), new CollectionInfo(itemEntry.getKey(), name, categoryName,
 						maxTier > 0 ? maxTier : array.length, array));
 			}
 		}

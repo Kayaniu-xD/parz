@@ -115,6 +115,8 @@ public final class PvScreen extends Screen {
 	private String foundFor;
 	private List<Found> found = List.of();
 
+	/** How much the window is enlarged compared to the other menus of the game. */
+	private float zoom = 1;
 	private int px;
 	private int py;
 	private int w;
@@ -148,10 +150,19 @@ public final class PvScreen extends Screen {
 
 	@Override
 	protected void init() {
-		w = Math.min(this.width - 8, 430);
-		h = Math.min(this.height - 8, 266);
-		px = (this.width - w) / 2;
-		py = (this.height - h) / 2;
+		// the window fills most of the screen whatever the GUI scale is: it counts in its own units, each a whole
+		// number of pixels (so the text stays sharp), at least as large as the screen leaves room for 560 x 320
+		var window = Minecraft.getInstance().getWindow();
+		double gui = window.getGuiScale();
+		int fits = (int) Math.floor(Math.min(window.getWidth() / 570.0, window.getHeight() / 328.0));
+		int pixels = Math.max(fits, (int) Math.min(2, gui));
+		zoom = (float) (pixels / gui);
+		int wide = (int) (this.width / zoom);
+		int high = (int) (this.height / zoom);
+		w = Math.min(wide - 8, 640);
+		h = Math.min(high - 8, 390);
+		px = (wide - w) / 2;
+		py = (high - h) / 2;
 		cx = px + 8;
 		cy = py + 66;
 		cw = w - 22;
@@ -213,9 +224,13 @@ public final class PvScreen extends Screen {
 	// ---- drawing -------------------------------------------------------------------------------
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+	public void extractRenderState(GuiGraphicsExtractor g, int screenX, int screenY, float delta) {
+		int mouseX = (int) (screenX / zoom);
+		int mouseY = (int) (screenY / zoom);
 		this.mouseX = mouseX;
 		this.mouseY = mouseY;
+		g.pose().pushMatrix();
+		g.pose().scale(zoom, zoom);
 		areas.clear();
 		tooltip = null;
 		tooltipItem = null;
@@ -278,14 +293,20 @@ public final class PvScreen extends Screen {
 			right(g, fit(text, w - 130), px + w - 8, py + h - 11, problem != null ? RED : DIM);
 		}
 
+		g.pose().popMatrix();
+		if (skin != null && skin.visible) {
+			skin.extractRenderState(g, screenX, screenY, delta);
+		}
+
+		// tooltips stay at the size and place of the game's
 		if (tooltipItem != null) {
 			List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), tooltipItem));
 			if (tooltip != null) {
 				lines.addAll(tooltip);
 			}
-			g.setTooltipForNextFrame(font, lines, tooltipItem.getTooltipImage(), mouseX, mouseY, tooltipItem.get(DataComponents.TOOLTIP_STYLE));
+			g.setTooltipForNextFrame(font, lines, tooltipItem.getTooltipImage(), screenX, screenY, tooltipItem.get(DataComponents.TOOLTIP_STYLE));
 		} else if (tooltip != null) {
-			g.setTooltipForNextFrame(font, tooltip, java.util.Optional.empty(), mouseX, mouseY);
+			g.setTooltipForNextFrame(font, tooltip, java.util.Optional.empty(), screenX, screenY);
 		}
 	}
 
@@ -366,9 +387,11 @@ public final class PvScreen extends Screen {
 				UUID uuid = new UUID(Long.parseUnsignedLong(id.substring(0, 16), 16), Long.parseUnsignedLong(id.substring(16, 32), 16));
 				Minecraft client = Minecraft.getInstance();
 				var lookup = client.playerSkinRenderCache().createLookup(ResolvableProfile.createUnresolved(uuid));
-				skin = new PlayerSkinWidget(70, Math.min(140, ch - 6), client.getEntityModels(), () -> lookup.get().playerSkin());
-				skin.setPosition(cx + 2, cy + 3);
-				addRenderableWidget(skin);
+				// the game draws the model without the scale of the window: its place and size are in the game's units
+				skin = new PlayerSkinWidget(Math.round(70 * zoom), Math.round(Math.min(140, ch - 6) * zoom),
+						client.getEntityModels(), () -> lookup.get().playerSkin());
+				skin.setPosition(Math.round((cx + 2) * zoom), Math.round((cy + 3) * zoom));
+				addWidget(skin);
 			} catch (RuntimeException e) {
 				net.parz.Debug.error("profile viewer skin", e);
 			}
@@ -1328,7 +1351,11 @@ public final class PvScreen extends Screen {
 	// ---- input ---------------------------------------------------------------------------------
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+	public boolean mouseClicked(MouseButtonEvent screen, boolean doubleClick) {
+		if (skin != null && skin.visible && skin.isMouseOver(screen.x(), screen.y())) {
+			return super.mouseClicked(screen, doubleClick);
+		}
+		MouseButtonEvent event = inWindow(screen);
 		if (event.button() == 0) {
 			for (Area area : List.copyOf(areas)) {
 				if (event.x() >= area.x() && event.x() < area.x() + area.w() && event.y() >= area.y() && event.y() < area.y() + area.h()) {
@@ -1338,6 +1365,25 @@ public final class PvScreen extends Screen {
 			}
 		}
 		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		return super.mouseReleased(skin != null && getFocused() == skin ? event : inWindow(event));
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+		if (skin != null && getFocused() == skin) {
+			// the model is turned in the game's units
+			return super.mouseDragged(event, dragX, dragY);
+		}
+		return super.mouseDragged(inWindow(event), dragX / zoom, dragY / zoom);
+	}
+
+	/** A mouse event in the units of the window. */
+	private MouseButtonEvent inWindow(MouseButtonEvent event) {
+		return new MouseButtonEvent(event.x() / zoom, event.y() / zoom, event.buttonInfo());
 	}
 
 	@Override

@@ -71,6 +71,12 @@ public final class ParzConfigDefinition {
 	// ---- Dashboard & HUD ---------------------------------------------------------
 	public static final Category DASHBOARD = category("Dashboard", "SkyBlock dashboard (/pz dash) and HUD trackers (/pz hud).");
 
+	public static final Toggle PROFILE_DATA = DASHBOARD.toggle(
+			"dashboard.profile_data",
+			"Load from SkyPrizm",
+			"When you open /pz dash, your skills and collections are loaded from skyprizm.com (it gets your Minecraft name), so you don't have to open the menus of the game first.",
+			true);
+
 	public static final Toggle SKILL_XP_PER_HOUR = DASHBOARD.toggle(
 			"dashboard.skill_xp_per_hour",
 			"Skill XP per Hour",
