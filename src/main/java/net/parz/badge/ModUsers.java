@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.parz.Debug;
+import net.parz.license.License;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -167,7 +168,8 @@ public final class ModUsers {
 	private static void refresh() throws Exception {
 		Minecraft client = Minecraft.getInstance();
 		String base = url();
-		if (base.isEmpty() || client.level == null || client.getUser() == null) {
+		// a locked mod tells the registry nothing about you
+		if (!License.unlocked() || base.isEmpty() || client.level == null || client.getUser() == null) {
 			return;
 		}
 		if (http == null) {

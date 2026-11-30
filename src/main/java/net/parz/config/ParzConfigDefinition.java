@@ -165,13 +165,13 @@ public final class ParzConfigDefinition {
 			"update.check_on_start",
 			"Check on Start",
 			"Looks for a new Parz version on GitHub every time the game starts.",
-			true);
+			true).evenLocked();
 
 	public static final Toggle UPDATE_CHAT = UPDATE.toggle(
 			"update.chat_message",
 			"Chat Message",
 			"Shows a message in the chat (with a click to update) when a new version is available.",
-			true);
+			true).evenLocked();
 
 	private ParzConfigDefinition() {
 	}

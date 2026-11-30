@@ -14,6 +14,7 @@ import net.parz.badge.ModUsers;
 import net.parz.item.ItemLook;
 import net.parz.item.ItemLooks;
 import net.parz.item.ItemName;
+import net.parz.license.License;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -82,7 +83,7 @@ public final class LookSync {
 
 	/** Remembers which items you carry. */
 	private static void tick(Minecraft client) {
-		if (++ticks % 10 != 0 || client.player == null) {
+		if (++ticks % 10 != 0 || client.player == null || !License.unlocked()) {
 			return;
 		}
 		Inventory inventory = client.player.getInventory();
@@ -155,7 +156,7 @@ public final class LookSync {
 	private static void sync() throws Exception {
 		Minecraft client = Minecraft.getInstance();
 		String base = ModUsers.registryUrl();
-		if (base.isEmpty() || client.level == null || client.getUser() == null) {
+		if (!License.unlocked() || base.isEmpty() || client.level == null || client.getUser() == null) {
 			return;
 		}
 		if (http == null) {

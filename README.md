@@ -5,6 +5,12 @@ settings menu, a dashboard for your skills and collections, a customised `/pets`
 dungeon helpers. It only changes what you see on your own screen: it never sends anything to the server that the
 normal game would not send, and it only reads information that the game has already loaded.
 
+## Key
+
+Parz is locked until you enter its key: open `/pz` and paste it, or type `/pz key <key>`. You do this once per
+Minecraft instance; the key is saved in `config/parz-key.txt`. While Parz is locked every feature is off, nothing is
+sent to the registry or to SkyPrizm, and only `/pz key`, `/pz help` and `/pz update` work.
+
 ## Requirements
 
 | | |
@@ -37,6 +43,7 @@ Parz updates itself from the GitHub releases.
 | Command | What it does |
 |---|---|
 | `/pz` | Opens the settings menu |
+| `/pz key <key>` | Unlocks the mod with its key |
 | `/pz dash` | Opens the dashboard (skills, collections, playtime) |
 | `/pz hud` | Opens the HUD editor to move and resize the HUD elements |
 | `/pz dungeon` | Prints what the dungeon scanner currently sees (useful for bug reports) |

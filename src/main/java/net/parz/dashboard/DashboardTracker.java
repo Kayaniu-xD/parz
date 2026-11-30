@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
+import net.parz.license.License;
 import net.parz.skyblock.HypixelResources;
 import net.parz.skyblock.SkyBlockCatalog;
 import net.parz.skyblock.SkyBlockDetector;
@@ -104,7 +105,7 @@ public final class DashboardTracker {
 	/** Adds the time spent in a world to the playtime that is saved in config/parz-dashboard.json. */
 	private static void countPlaytime(Minecraft client) {
 		long now = System.currentTimeMillis();
-		if (client.player == null) {
+		if (client.player == null || !License.unlocked()) {
 			lastPlaytimeTick = 0;
 			return;
 		}

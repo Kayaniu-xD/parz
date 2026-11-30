@@ -18,6 +18,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.parz.Debug;
 import net.parz.ParzClient;
 import net.parz.badge.ModUsers;
+import net.parz.license.License;
 import net.parz.mixin.CustomDataAccessor;
 import net.parz.share.LookSync;
 import net.parz.skyblock.SkyBlockDetector;
@@ -165,7 +166,7 @@ public final class ArmorConfig {
 
 	/** Your choice for the piece with this key, or null. */
 	public static Piece piece(String key) {
-		return pieces.get(key);
+		return License.unlocked() ? pieces.get(key) : null;
 	}
 
 	private static Piece pieceIn(EquipmentSlot slot) {
@@ -175,7 +176,7 @@ public final class ArmorConfig {
 
 	/** How your armor looks with the pieces you wear now. */
 	public static ArmorLook look() {
-		if (pieces.isEmpty()) {
+		if (pieces.isEmpty() || !License.unlocked()) {
 			return ArmorLook.NONE;
 		}
 		Piece head = pieceIn(EquipmentSlot.HEAD);

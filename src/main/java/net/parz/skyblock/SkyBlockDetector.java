@@ -7,6 +7,7 @@ import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 import net.parz.config.ParzConfigDefinition;
+import net.parz.license.License;
 
 import java.util.Locale;
 
@@ -39,11 +40,11 @@ public final class SkyBlockDetector {
 	}
 
 	/**
-	 * True if Parz features may run right now: either "Nur auf SkyBlock" is
-	 * switched off, or you are on Hypixel SkyBlock.
+	 * True if Parz features may run right now: the mod is unlocked, and either "Nur auf SkyBlock" is
+	 * switched off or you are on Hypixel SkyBlock.
 	 */
 	public static boolean featuresActive() {
-		return !ParzConfigDefinition.ONLY_SKYBLOCK.isEnabled() || onSkyBlock;
+		return License.unlocked() && (!ParzConfigDefinition.ONLY_SKYBLOCK.isEnabled() || onSkyBlock);
 	}
 
 	private static boolean detect(Minecraft client) {

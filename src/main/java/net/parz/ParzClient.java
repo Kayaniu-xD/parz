@@ -17,6 +17,7 @@ import net.parz.gui.DashboardScreen;
 import net.parz.gui.HudEditorScreen;
 import net.parz.hud.HudTrackers;
 import net.parz.gui.ParzConfigScreen;
+import net.parz.license.License;
 import net.minecraft.client.Minecraft;
 import net.parz.update.ModUpdater;
 import net.parz.skyblock.HypixelResources;
@@ -41,6 +42,7 @@ public class ParzClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ParzConfig.load();
+		License.load();
 		HypixelResources.load();
 		DashboardData.load();
 		DashboardData.ensureAccount(Minecraft.getInstance().getUser().getName());
@@ -67,83 +69,83 @@ public class ParzClient implements ClientModInitializer {
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
 			dispatcher.register(ClientCommands.literal("pz")
-					.executes(context -> {
+					.executes(withKey(context -> {
 						screenToOpen = ParzConfigScreen::new;
 						return 1;
-					})
-					.then(ClientCommands.literal("hud").executes(context -> {
+					}))
+					.then(ClientCommands.literal("hud").executes(withKey(context -> {
 						screenToOpen = HudEditorScreen::new;
 						return 1;
-					}))
-					.then(ClientCommands.literal("dungeon").executes(context -> {
+					})))
+					.then(ClientCommands.literal("dungeon").executes(withKey(context -> {
 							List<String> lines = new ArrayList<>(net.parz.dungeon.DungeonMap.debug(Minecraft.getInstance()));
 							lines.addAll(net.parz.dungeon.DragonMarkers.debug(Minecraft.getInstance()));
 							for (String line : lines) {
 								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + line));
 							}
 							return 1;
-						}))
+						})))
 						.then(ClientCommands.literal("debug")
-							.executes(context -> debugCommand(context.getSource(), null))
-							.then(ClientCommands.literal("on").executes(context -> debugCommand(context.getSource(), true)))
-							.then(ClientCommands.literal("off").executes(context -> debugCommand(context.getSource(), false))))
+							.executes(withKey(context -> debugCommand(context.getSource(), null)))
+							.then(ClientCommands.literal("on").executes(withKey(context -> debugCommand(context.getSource(), true))))
+							.then(ClientCommands.literal("off").executes(withKey(context -> debugCommand(context.getSource(), false)))))
 					.then(ClientCommands.literal("nucleus")
-							.executes(context -> {
+							.executes(withKey(context -> {
 								net.parz.hollows.NucleusSlot.test(false);
 								return 1;
-							})
-							.then(ClientCommands.literal("alloy").executes(context -> {
+							}))
+							.then(ClientCommands.literal("alloy").executes(withKey(context -> {
 								net.parz.hollows.NucleusSlot.test(true);
 								return 1;
-							})))
+							}))))
 					.then(ClientCommands.literal("fishing")
-							.executes(context -> {
+							.executes(withKey(context -> {
 								net.parz.fishing.FishingPuzzle.test("");
 								return 1;
-							})
-							.then(ClientCommands.literal("jawbus").executes(context -> {
+							}))
+							.then(ClientCommands.literal("jawbus").executes(withKey(context -> {
 								net.parz.fishing.FishingPuzzle.test("jawbus");
 								return 1;
-							}))
-							.then(ClientCommands.literal("thunder").executes(context -> {
+							})))
+							.then(ClientCommands.literal("thunder").executes(withKey(context -> {
 								net.parz.fishing.FishingPuzzle.test("thunder");
 								return 1;
-							}))
-							.then(ClientCommands.literal("ragnarok").executes(context -> {
+							})))
+							.then(ClientCommands.literal("ragnarok").executes(withKey(context -> {
 								net.parz.fishing.FishingPuzzle.test("ragnarok");
 								return 1;
-							})))
+							}))))
 					.then(ClientCommands.literal("customname")
-							.executes(context -> {
+							.executes(withKey(context -> {
 								screenToOpen = net.parz.gui.NameScreen::new;
 								return 1;
-							})
-							.then(ClientCommands.literal("reset").executes(context -> {
+							}))
+							.then(ClientCommands.literal("reset").executes(withKey(context -> {
 								net.parz.badge.BadgeConfig.reset();
 								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] Your name is back to the default.")
 										.withStyle(net.minecraft.ChatFormatting.GREEN));
 								return 1;
-							}))
-							.then(ClientCommands.literal("json").then(ClientCommands.argument("text", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(context -> {
+							})))
+							.then(ClientCommands.literal("json").then(ClientCommands.argument("text", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(withKey(context -> {
 								return nameJson(context.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(context, "text"));
-							}))))
+							})))))
 					.then(ClientCommands.literal("custom")
-							.executes(context -> {
+							.executes(withKey(context -> {
 								screenToOpen = net.parz.gui.ArmorScreen::new;
 								return 1;
-							})
-							.then(ClientCommands.literal("reset").executes(context -> {
+							}))
+							.then(ClientCommands.literal("reset").executes(withKey(context -> {
 								net.parz.armor.ArmorConfig.resetAll();
 								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] All your armor pieces look normal again.")
 										.withStyle(net.minecraft.ChatFormatting.GREEN));
 								return 1;
-							}))
-							// greedy: a single word cannot contain the "#" of #RRGGBB
-							.then(ClientCommands.argument("color", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(context -> {
-								return armorColor(context.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(context, "color"));
 							})))
+							// greedy: a single word cannot contain the "#" of #RRGGBB
+							.then(ClientCommands.argument("color", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(withKey(context -> {
+								return armorColor(context.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(context, "color"));
+							}))))
 					.then(ClientCommands.literal("pv")
-							.executes(context -> openProfile(context.getSource(), net.minecraft.client.Minecraft.getInstance().getUser().getName()))
+							.executes(withKey(context -> openProfile(context.getSource(), net.minecraft.client.Minecraft.getInstance().getUser().getName())))
 							.then(ClientCommands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
 									.suggests((context, builder) -> {
 										String typed = builder.getRemainingLowerCase();
@@ -153,16 +155,28 @@ public class ParzClient implements ClientModInitializer {
 												.forEach(builder::suggest);
 										return builder.buildFuture();
 									})
-									.executes(context -> openProfile(context.getSource(),
-											com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name")))))
+									.executes(withKey(context -> openProfile(context.getSource(),
+											com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name"))))))
+					.then(ClientCommands.literal("key")
+							.executes(context -> {
+								if (License.unlocked()) {
+									context.getSource().sendFeedback(net.parz.gui.LockScreen.unlockedMessage());
+								} else {
+									screenToOpen = net.parz.gui.LockScreen::new;
+								}
+								return 1;
+							})
+							.then(ClientCommands.argument("key", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+									.executes(context -> enterKey(context.getSource(),
+											com.mojang.brigadier.arguments.StringArgumentType.getString(context, "key")))))
 					.then(ClientCommands.literal("help").executes(context -> {
 							sendHelp(context.getSource());
 							return 1;
 						}))
-						.then(ClientCommands.literal("dash").executes(context -> {
+						.then(ClientCommands.literal("dash").executes(withKey(context -> {
 							screenToOpen = DashboardScreen::new;
 							return 1;
-						}))
+						})))
 						.then(ClientCommands.literal("update").executes(context -> {
 							ModUpdater.run(context.getSource());
 							return 1;
@@ -171,6 +185,7 @@ public class ParzClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(Debug.tick("main tick", client -> {
 			ModUpdater.tick(client);
+			remindLocked(client);
 			net.parz.misc.WindowTitle.tick(client);
 			if (screenToOpen != null) {
 				Screen screen = screenToOpen.get();
@@ -188,6 +203,45 @@ public class ParzClient implements ClientModInitializer {
 		LOGGER.info("Parz loaded - use /pz, /pz hud, /pz update and /pz dash");
 	}
 
+	/** A command that only works with the key: without it the screen for the key opens instead. */
+	private static com.mojang.brigadier.Command<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> withKey(
+			com.mojang.brigadier.Command<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> command) {
+		return context -> {
+			if (License.unlocked()) {
+				return command.run(context);
+			}
+			screenToOpen = net.parz.gui.LockScreen::new;
+			context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal(
+					"[Parz] Parz is locked. Enter your key, or use /pz key <key>.").withStyle(net.minecraft.ChatFormatting.RED));
+			return 0;
+		};
+	}
+
+	/** /pz key <key> */
+	private static int enterKey(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, String key) {
+		if (!License.unlock(key)) {
+			source.sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] This key is not right.")
+					.withStyle(net.minecraft.ChatFormatting.RED));
+			return 0;
+		}
+		source.sendFeedback(net.parz.gui.LockScreen.unlockedMessage());
+		return 1;
+	}
+
+	private static int ticksLocked = 0;
+
+	/** Says once, a few seconds after joining a world, that the mod waits for its key. */
+	private static void remindLocked(Minecraft client) {
+		if (License.unlocked() || client.player == null || ticksLocked > 100 || ++ticksLocked != 100) {
+			return;
+		}
+		client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal("[Parz] Parz is locked. ")
+				.withStyle(net.minecraft.ChatFormatting.YELLOW)
+				.append(net.minecraft.network.chat.Component.literal("[Click to enter your key]").withStyle(style -> style
+						.withColor(net.minecraft.ChatFormatting.GREEN)
+						.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("pz key")))));
+	}
+
 	/** Every command with a short description; the command is clickable and runs when you click it. */
 	private static final String[][] COMMANDS = {
 			{"pz", "Opens the settings menu"},
@@ -199,6 +253,7 @@ public class ParzClient implements ClientModInitializer {
 			{"pz customname", "Choose how your name looks to other Parz users (menu, or /pz customname json <json>)"},
 			{"pz custom", "Menu for single armor pieces (head and colors other Parz users see; /pz custom #RRGGBB for the worn ones, reset clears all) and your items (name, model, glint); other Parz users see both"},
 			{"pz pv", "Profile viewer with the data of skyprizm.com: yours, or /pz pv <name> for another player"},
+			{"pz key", "Unlocks Parz with your key (/pz key <key>); the key is saved"},
 			{"pz update", "Installs the newest Parz version from GitHub"},
 			{"pz help", "Shows this list"}
 	};
@@ -274,6 +329,11 @@ public class ParzClient implements ClientModInitializer {
 	private static void sendHelp(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
 		source.sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] Commands (click one to run it):")
 				.withStyle(net.minecraft.ChatFormatting.GOLD));
+		if (!License.unlocked()) {
+			source.sendFeedback(net.minecraft.network.chat.Component.literal(
+					"Parz is locked: until you enter your key, only /pz key, /pz help and /pz update work.")
+					.withStyle(net.minecraft.ChatFormatting.YELLOW));
+		}
 		java.util.List<String[]> shown = new java.util.ArrayList<>(java.util.Arrays.asList(COMMANDS));
 		if (Debug.allowed()) {
 			shown.add(new String[]{"pz debug", "Developer: shows everything Parz does in the chat (/pz debug on | off)"});

@@ -1,5 +1,7 @@
 package net.parz.config;
 
+import net.parz.license.License;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -68,6 +70,8 @@ public final class ConfigModel {
 		public float animation;
 		/** A toggle that is switched off when this one is switched on (two choices of the same setting), or null. */
 		public Toggle exclusiveWith;
+		/** True for the few settings that also count while the mod is locked (the updates). */
+		private boolean evenLocked = false;
 
 		public Toggle(String key, String name, String description, boolean defaultValue) {
 			this.key = key;
@@ -77,7 +81,14 @@ public final class ConfigModel {
 		}
 
 		public boolean isEnabled() {
-			return ParzConfig.get(key, defaultValue);
+			// without the key every feature is off, whatever is saved
+			return (evenLocked || License.unlocked()) && ParzConfig.get(key, defaultValue);
+		}
+
+		/** This setting also counts while the mod is locked. */
+		public Toggle evenLocked() {
+			evenLocked = true;
+			return this;
 		}
 
 		public void flip() {

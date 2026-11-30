@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.parz.Debug;
 import net.parz.armor.ArmorLook;
+import net.parz.license.License;
 import net.parz.mixin.CustomDataAccessor;
 import net.parz.share.LookSync;
 import net.parz.share.SharedLooks;
@@ -66,7 +67,7 @@ public final class ItemLooks {
 	/** The changes of this item: yours, or those another Parz user shares for it; null if there are none. */
 	public static ItemLook of(ItemStack stack) {
 		Map<String, ItemLook> now = looks;
-		if (now.isEmpty() && !SharedLooks.hasItems()) {
+		if (!License.unlocked() || now.isEmpty() && !SharedLooks.hasItems()) {
 			return null;
 		}
 		String uuid = uuidOf(stack);
