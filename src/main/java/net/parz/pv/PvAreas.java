@@ -151,8 +151,7 @@ final class PvAreas {
 
 	private static void pets(PvAnalysis.Data data, PvAnalysis.Area area) {
 		List<String> types = PvAnalysis.petTypes(data.summary.gameMode().equalsIgnoreCase("bingo"));
-		Set<String> owned = new HashSet<>();
-		data.details.pets().forEach(pet -> owned.add(pet.type()));
+		Set<String> owned = PvAnalysis.collectedPets(data.details.pets());
 		List<PvAnalysis.Entry> missing = area.group("Missing pets");
 		List<PvAnalysis.Entry> have = area.group("Collected pets");
 		for (String type : types) {

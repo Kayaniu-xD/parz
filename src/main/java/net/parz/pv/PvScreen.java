@@ -951,7 +951,8 @@ public final class PvScreen extends Screen {
 			(owned.add(pet.pet().type()) ? unique : more).add(pet);
 		}
 		List<String> all = PvAnalysis.petTypes(summary.gameMode().equalsIgnoreCase("bingo"));
-		List<String> missing = all.stream().filter(type -> !owned.contains(type))
+		Set<String> collected = PvAnalysis.collectedPets(details.pets());
+		List<String> missing = all.stream().filter(type -> !collected.contains(type))
 				.sorted(Comparator.comparing(PvPets::name)).toList();
 		int have = all.size() - missing.size();
 		g.text(font, "Collection: " + have + " / " + all.size() + String.format(Locale.US, " (%.1f%%)", all.isEmpty() ? 0 : 100.0 * have / all.size()),

@@ -149,9 +149,26 @@ public final class PvAnalysis {
 		return new Result(overall, stage, reference, cards);
 	}
 
+	/** Names in the pet data that are no pet of their own: they are never listed as missing and do not count. */
+	private static final Set<String> NO_PETS = Set.of("DROPLET_WISP", "FROST_WISP", "GLACIAL_WISP", "EAGLE",
+			"FRACTURED_MONTEZUMA_SOUL");
+	/** The earlier forms of the Wisp pet; a player with any of them has the Wisp. */
+	private static final Set<String> WISP_FORMS = Set.of("DROPLET_WISP", "FROST_WISP", "GLACIAL_WISP");
+	private static final String WISP = "SUBZERO_WISP";
+
 	/** The pets that count for the collection (the Bingo pet only on a Bingo profile). */
 	static List<String> petTypes(boolean bingo) {
-		return strings(arr(lists(), "petTypes")).stream().filter(type -> bingo || !type.equals("BINGO")).toList();
+		return strings(arr(lists(), "petTypes")).stream()
+				.filter(type -> !NO_PETS.contains(type) && (bingo || !type.equals("BINGO"))).toList();
+	}
+
+	/** Which pets of the collection somebody has who owns pets of these types. */
+	static Set<String> collectedPets(List<PvDetails.Pet> pets) {
+		Set<String> owned = new HashSet<>();
+		for (PvDetails.Pet pet : pets) {
+			owned.add(WISP_FORMS.contains(pet.type()) ? WISP : pet.type());
+		}
+		return owned;
 	}
 
 	private static String label(String id) {
