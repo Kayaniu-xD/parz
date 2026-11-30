@@ -743,6 +743,11 @@ public final class PetsView {
 		return true;
 	}
 
+	/** True if this place of the screen is on the book. */
+	public static boolean over(double x, double y) {
+		return frame != null && x >= frame.px() && x < frame.px() + frame.pw() && y >= frame.py() && y < frame.py() + frame.ph();
+	}
+
 	public static boolean scroll(double mouseX, double mouseY, double amount) {
 		if (frame == null) {
 			return true;

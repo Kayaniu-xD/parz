@@ -6,6 +6,7 @@
 		"BlindnessFogMixin",
 		"SkyBlockMenuMixin",
 		"PetsMenuMixin",
+		"PetsScrollMixin",
 		"DragonPacketsMixin",
 		"ServerChatMixin",
 		"HurtShakeMixin",
