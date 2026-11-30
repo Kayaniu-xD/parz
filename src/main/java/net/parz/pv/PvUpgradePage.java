@@ -176,8 +176,8 @@ final class PvUpgradePage {
 			screen.area(left, upper, width, 25, top, () -> show(section.id()));
 		}
 		y += (sections.size() + 2) / 3 * 27 + 2;
-		screen.text(g, oldPrices ? "Prices: the saved ones of skyprizm.com (current ones could not be loaded)."
-				: "Prices: current ones of skyprizm.com. Things without a price are not planned.", screen.cx, y, PvScreen.DIM);
+		screen.text(g, oldPrices ? "Current prices could not be loaded: older ones are used."
+				: "Things without a price are not planned.", screen.cx, y, PvScreen.DIM);
 		return y + 12 - from;
 	}
 

@@ -229,6 +229,8 @@ public final class PvScreen extends Screen {
 		int mouseY = (int) (screenY / zoom);
 		this.mouseX = mouseX;
 		this.mouseY = mouseY;
+		// the bottom line is only needed while the second part of the profile is still on its way
+		ch = h - 66 - (summary != null && details == null ? 15 : 6);
 		g.pose().pushMatrix();
 		g.pose().scale(zoom, zoom);
 		areas.clear();
@@ -287,7 +289,6 @@ public final class PvScreen extends Screen {
 			g.text(font, "Compare with: type a name and press Enter", other.getX() + 4, other.getY() + 4, 0xFF8B8B8B, false);
 		}
 
-		g.text(font, "Data: skyprizm.com", cx, py + h - 11, 0xFF7B829B, false);
 		if (summary != null && details == null) {
 			String text = problem != null ? problem : "Loading items, pets and floors ...";
 			right(g, fit(text, w - 130), px + w - 8, py + h - 11, problem != null ? RED : DIM);
@@ -517,7 +518,7 @@ public final class PvScreen extends Screen {
 		g.text(font, fit("Max Level: " + whole(analysis.reference().skyblockLevel()), third - 8), last + 4, y + 15, TEXT, false);
 		g.text(font, fit("Max Acc. Power: " + whole(analysis.reference().magicalPower()), third - 8), last + 4, y + 27, TEXT, false);
 		if (hovered(last, y, third, 38)) {
-			tooltip = List.of(Component.literal("The best players SkyPrizm knows:"),
+			tooltip = List.of(Component.literal("The best players known:"),
 					Component.literal("SkyBlock level " + whole(analysis.reference().skyblockLevel())),
 					Component.literal("Accessory power " + whole(analysis.reference().magicalPower())));
 		}
