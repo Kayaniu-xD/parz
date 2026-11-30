@@ -244,8 +244,8 @@ final class PvPages {
 			String key = slot == 1 ? skill : skill + "_" + slot;
 			boolean used = obj(obj(tree, "nodes"), key).size() > 0;
 			int bx = x + (slot - 1) * 17;
-			g.fill(bx, y, bx + 15, y + 14, slot == shown ? 0xFF2C6A8A : used && screen.hovered(bx, y, 15, 14) ? PvScreen.HOVER : PvScreen.BOX);
-			g.centeredText(screen.font(), String.valueOf(slot), bx + 8, y + 3, used ? PvScreen.TEXT : 0xFF6A7088);
+			PvStyle.box(g, bx, y, bx + 15, y + 14, slot == shown ? PvStyle.PICKED : used && screen.hovered(bx, y, 15, 14) ? PvScreen.HOVER : PvScreen.BOX);
+			g.centeredText(screen.font(), String.valueOf(slot), bx + 8, y + 3, used ? PvScreen.TEXT : 0xFF6E6E6E);
 			if (used) {
 				int chosen = slot;
 				screen.area(bx, y, 15, 14, top, () -> loadouts.put(skill, chosen));
@@ -257,7 +257,7 @@ final class PvPages {
 		int gridX = screen.cx + 34;
 		for (int row = rows; row >= 1; row--) {
 			int by = y + (rows - row) * CELL;
-			screen.text(g, "T" + row, screen.cx + 4, by + 5, row <= tier ? PvScreen.TEXT : 0xFF6A7088);
+			screen.text(g, "T" + row, screen.cx + 4, by + 5, row <= tier ? PvScreen.TEXT : 0xFF6E6E6E);
 		}
 		for (JsonElement element : arr(data, "nodes")) {
 			JsonObject node = element.getAsJsonObject();
@@ -284,13 +284,13 @@ final class PvPages {
 			if (chosen && level > 0) {
 				icon.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 			}
-			g.fill(bx, by, bx + 19, by + 19, level <= 0 ? PvScreen.SLOT : level >= max ? 0xFF2C5A47 : 0xFF3A4157);
+			PvStyle.box(g, bx, by, bx + 19, by + 19, level <= 0 ? PvScreen.SLOT : level >= max ? PvStyle.DONE : PvStyle.CARD);
 			g.item(icon, bx + 1, by + 1);
 			if (level > 1) {
 				g.itemDecorations(screen.font(), icon, bx + 1, by + 1, String.valueOf(level));
 			}
 			if (off) {
-				g.fill(bx, by, bx + 19, by + 19, 0x80000000);
+				PvStyle.box(g, bx, by, bx + 19, by + 19, 0x80000000);
 			}
 			if (screen.hovered(bx, by, 19, 19)) {
 				screen.tooltip = List.of(Component.literal(str(node, "name")),
@@ -303,11 +303,11 @@ final class PvPages {
 		int info = gridX + 7 * CELL + 10;
 		int line = y + 4;
 		screen.text(g, "Tree XP", info, line, PvScreen.DIM);
-		screen.text(g, PvScreen.whole(xp), info, line + 11, PvScreen.TEXT);
+		screen.text(g, PvScreen.whole(xp), info, line + 11, PvStyle.AQUA);
 		JsonObject tokens = obj(tree, "tokens_spent");
 		String tokenKey = (skill.equals("mining") ? "mountain" : "forest") + (shown == 1 ? "" : "_" + shown);
 		screen.text(g, "Tokens spent", info, line + 28, PvScreen.DIM);
-		screen.text(g, PvScreen.whole(num(tokens, tokenKey)), info, line + 39, PvScreen.TEXT);
+		screen.text(g, PvScreen.whole(num(tokens, tokenKey)), info, line + 39, PvStyle.AQUA);
 		String ability = "";
 		for (JsonElement element : arr(data, "nodes")) {
 			JsonObject node = element.getAsJsonObject();
@@ -316,7 +316,7 @@ final class PvPages {
 			}
 		}
 		screen.text(g, "Ability", info, line + 56, PvScreen.DIM);
-		screen.text(g, screen.fit(ability.isEmpty() ? "-" : ability, screen.cx + screen.cw - info), info, line + 67, PvScreen.TEXT);
+		screen.text(g, screen.fit(ability.isEmpty() ? "-" : ability, screen.cx + screen.cw - info), info, line + 67, PvStyle.GREEN);
 		return y + rows * CELL + 4;
 	}
 

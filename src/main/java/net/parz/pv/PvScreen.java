@@ -42,22 +42,26 @@ public final class PvScreen extends Screen {
 	/** What a Minecraft name looks like. */
 	public static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 
-	private static final int PANEL = 0xF0252B3B;
-	private static final int PANEL_EDGE = 0xFF5C6580;
-	static final int BOX = 0xFF3A4157;
-	static final int SLOT = 0xFF11141C;
-	static final int HOVER = 0xFF5A6280;
-	static final int TEXT = 0xFFFFFFFF;
-	static final int DIM = 0xFFA6ADC4;
-	static final int GOLD = 0xFFFFD24A;
-	private static final int GREEN = 0xFF4CD08A;
-	private static final int RED = 0xFFFF7070;
-	private static final int PURPLE = 0xFF8E7CF0;
+	private static final int PANEL = PvStyle.PANEL;
+	static final int BOX = PvStyle.CARD;
+	static final int SLOT = PvStyle.SLOT;
+	static final int HOVER = PvStyle.HOVER;
+	static final int TEXT = PvStyle.TEXT;
+	static final int DIM = PvStyle.DIM;
+	static final int GOLD = PvStyle.GOLD;
+	private static final int GREEN = PvStyle.GREEN;
+	private static final int RED = PvStyle.RED;
+	private static final int AQUA = PvStyle.AQUA;
 
 	/** The tabs, in rows of {@link #TABS_PER_ROW}. */
 	private static final String[] TABS = {"Overview", "Analysis", "Skills", "Inventory", "Pets", "Slayers", "Dungeons",
 			"Combat", "Mining", "Foraging", "Talismans", "Attributes", "Compare", "Upgrades"};
 	private static final int TABS_PER_ROW = 7;
+	/** The cards of the analysis and the areas in each of them. */
+	private static final String[] ANALYSIS_TITLES = {"Combat", "Gathering", "Collecting"};
+	private static final List<Set<String>> ANALYSIS_AREA_LISTS = List.of(
+			Set.of("slayers", "slaying-tasks", "dungeons", "bestiary", "crimson", "rift", "powers", "objectives"),
+			Set.of("skills", "mining", "farming", "foraging", "fishing", "collections", "minions", "essence"));
 	private static final int SKILLS = 2;
 	private static final int INVENTORY = 3;
 	private static final int PETS = 4;
@@ -180,18 +184,22 @@ public final class PvScreen extends Screen {
 		ch = h - 66 - 15;
 
 		String typed = search == null ? "" : search.getValue();
-		search = new EditBox(this.font, px + w - 118, py + 7, 110, 16, Component.literal("Player"));
+		// the boxes have no frame of their own: a rounded one is drawn behind them
+		search = new EditBox(this.font, px + w - 113, py + 11, 101, 10, Component.literal("Player"));
+		search.setBordered(false);
 		search.setMaxLength(16);
 		search.setValue(typed);
 		addRenderableWidget(search);
 		String itemText = itemSearch == null ? "" : itemSearch.getValue();
-		itemSearch = new EditBox(this.font, cx, cy, cw, 15, Component.literal("Search items"));
+		itemSearch = new EditBox(this.font, cx + 5, cy + 4, cw - 10, 10, Component.literal("Search items"));
+		itemSearch.setBordered(false);
 		itemSearch.setMaxLength(40);
 		itemSearch.setValue(itemText);
 		itemSearch.setResponder(text -> scroll = 0);
 		addRenderableWidget(itemSearch);
 		String otherText = other == null ? compare.name() : other.getValue();
-		other = new EditBox(this.font, cx, cy, cw, 15, Component.literal("Compare with"));
+		other = new EditBox(this.font, cx + 5, cy + 4, cw - 10, 10, Component.literal("Compare with"));
+		other.setBordered(false);
 		other.setMaxLength(16);
 		other.setValue(otherText);
 		addRenderableWidget(other);
@@ -247,8 +255,7 @@ public final class PvScreen extends Screen {
 		areas.clear();
 		tooltip = null;
 		tooltipItem = null;
-		g.fill(px, py, px + w, py + h, PANEL);
-		g.outline(px, py, w, h, PANEL_EDGE);
+		PvStyle.box(g, px, py, px + w, py + h, PANEL);
 		header(g);
 		tabs(g);
 
@@ -284,20 +291,24 @@ public final class PvScreen extends Screen {
 			if (contentHeight > height) {
 				int bar = Math.max(12, height * height / contentHeight);
 				int at = top + (int) ((height - bar) * (scroll / (contentHeight - height)));
-				g.fill(px + w - 9, top, px + w - 5, top + height, SLOT);
-				g.fill(px + w - 9, at, px + w - 5, at + bar, 0xFF7C86A6);
+				PvStyle.box(g, px + w - 9, top, px + w - 5, top + height, SLOT);
+				PvStyle.box(g, px + w - 9, at, px + w - 5, at + bar, 0x80FFFFFF);
 			}
 		}
 		skinModel(g);
+		PvStyle.box(g, px + w - 118, py + 7, px + w - 8, py + 23, search.isFocused() ? HOVER : BOX);
+		if (itemSearch.visible || other.visible) {
+			PvStyle.box(g, cx, cy, cx + cw, cy + 15, itemSearch.isFocused() || other.isFocused() ? HOVER : BOX);
+		}
 		super.extractRenderState(g, mouseX, mouseY, delta);
 		if (search.getValue().isEmpty() && !search.isFocused()) {
-			g.text(font, "Search player", search.getX() + 4, search.getY() + 4, 0xFF8B8B8B, false);
+			g.text(font, "Search player", search.getX(), search.getY(), DIM, true);
 		}
 		if (itemSearch.visible && itemSearch.getValue().isEmpty() && !itemSearch.isFocused()) {
-			g.text(font, "Search items across all storage", itemSearch.getX() + 4, itemSearch.getY() + 4, 0xFF8B8B8B, false);
+			g.text(font, "Search items across all storage", itemSearch.getX(), itemSearch.getY(), DIM, true);
 		}
 		if (other.visible && other.getValue().isEmpty() && !other.isFocused()) {
-			g.text(font, "Compare with: type a name and press Enter", other.getX() + 4, other.getY() + 4, 0xFF8B8B8B, false);
+			g.text(font, "Compare with: type a name and press Enter", other.getX(), other.getY(), DIM, true);
 		}
 
 		if (summary != null && details == null) {
@@ -330,14 +341,19 @@ public final class PvScreen extends Screen {
 			g.text(font, rank, x, py + 7, details.rankColor(), true);
 			x += font.width(rank);
 		}
-		g.text(font, name, x, py + 7, TEXT, true);
+		g.text(font, name, x, py + 7, GOLD, true);
 		if (summary != null) {
 			boolean several = details != null && details.profiles().size() > 1;
-			String label = "Profile: " + profileName() + (several ? "  (switch)" : "");
-			boolean hover = several && inside(px + 8, py + 17, font.width(label), 10);
-			g.text(font, label, px + 8, py + 18, hover ? TEXT : DIM, false);
+			String label = "Profile: ";
+			String shown = profileName();
+			String change = several ? "  (switch)" : "";
+			int width = font.width(label + shown + change);
+			boolean hover = several && inside(px + 8, py + 17, width, 10);
+			g.text(font, label, px + 8, py + 18, TEXT, true);
+			g.text(font, shown, px + 8 + font.width(label), py + 18, AQUA, true);
+			g.text(font, change, px + 8 + font.width(label + shown), py + 18, hover ? TEXT : DIM, true);
 			if (several) {
-				areas.add(new Area(px + 8, py + 17, font.width(label), 10, this::nextProfile));
+				areas.add(new Area(px + 8, py + 17, width, 10, this::nextProfile));
 			}
 		}
 	}
@@ -375,11 +391,8 @@ public final class PvScreen extends Screen {
 		for (int i = 0; i < TABS.length; i++) {
 			int x = px + 8 + i % TABS_PER_ROW * width;
 			int y = py + 30 + i / TABS_PER_ROW * 17;
-			g.fill(x, y, x + width - 2, y + 15, i == tab ? 0xFF6A7088 : inside(x, y, width - 2, 15) ? HOVER : BOX);
-			g.centeredText(font, fit(TABS[i], width - 2), x + (width - 2) / 2, y + 4, TEXT);
-			if (i == tab) {
-				g.fill(x + 6, y + 13, x + width - 8, y + 14, TEXT);
-			}
+			PvStyle.box(g, x, y, x + width - 2, y + 15, i == tab ? PvStyle.PICKED : inside(x, y, width - 2, 15) ? HOVER : BOX);
+			g.centeredText(font, fit(TABS[i], width - 2), x + (width - 2) / 2, y + 4, i == tab ? GOLD : TEXT);
 			int chosen = i;
 			areas.add(new Area(x, y, width - 2, 15, () -> {
 				tab = chosen;
@@ -411,7 +424,7 @@ public final class PvScreen extends Screen {
 		if (skin != null) {
 			skin.visible = tab == 0;
 			if (tab == 0) {
-				g.fill(cx, cy, cx + 74, cy + Math.min(146, ch), 0x66000000);
+				PvStyle.box(g, cx, cy, cx + 74, cy + Math.min(146, ch), BOX);
 			}
 		}
 	}
@@ -421,43 +434,38 @@ public final class PvScreen extends Screen {
 	private int overview(GuiGraphicsExtractor g, int y) {
 		int x = cx + 80;
 		int width = cx + cw - x;
-		List<String[]> stats = new ArrayList<>(); // label, value, tooltip (may be null)
-		stats.add(new String[]{"SkyBlock Level", String.valueOf(summary.level()),
-				details == null ? null : whole(details.skyblockXp()) + " SkyBlock XP"});
-		stats.add(new String[]{"Net Worth", summary.networth() == null ? "-" : compact(summary.networth()) + " coins",
-				summary.networth() == null ? null : whole(summary.networth()) + " coins"});
-		stats.add(new String[]{"Game Stage", orDash(summary.stage()), null});
-		stats.add(new String[]{"Magical Power", whole(summary.magicalPower()), null});
-		stats.add(new String[]{"Catacombs", String.valueOf(details == null ? summary.catacombs() : PvLevels.dungeon(details.catacombsXp()).level()), null});
-		stats.add(new String[]{"Skill Average", String.format(Locale.US, "%.2f", skillAverage()), null});
-		stats.add(new String[]{"Profile", profileName() + (summary.ironman() ? " (Ironman)"
-				: summary.gameMode().isEmpty() ? "" : " (" + PvPets.title(summary.gameMode()) + ")"), null});
-		stats.add(new String[]{"Dungeon Secrets", details == null ? "..." : whole(details.secrets()), null});
+		int half = (width - 4) / 2;
+		int catacombs = details == null ? summary.catacombs() : PvLevels.dungeon(details.catacombsXp()).level();
+		String mode = summary.ironman() ? " (Ironman)" : summary.gameMode().isEmpty() ? "" : " (" + PvPets.title(summary.gameMode()) + ")";
 		LocalDate created = details == null || details.firstJoin() <= 0 ? null
 				: Instant.ofEpochMilli(details.firstJoin()).atZone(ZoneId.systemDefault()).toLocalDate();
-		stats.add(new String[]{"Created on", created == null ? "-" : created.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)), null});
-		stats.add(new String[]{"Profile Age", created == null ? "-" : age(created), null});
-
-		int boxW = (width - 4) / 2;
-		for (int i = 0; i < stats.size(); i++) {
-			int bx = x + (i % 2) * (boxW + 4);
-			int by = y + (i / 2) * 26;
-			g.fill(bx, by, bx + boxW, by + 24, BOX);
-			g.text(font, stats.get(i)[0], bx + 4, by + 3, DIM, false);
-			g.text(font, fit(stats.get(i)[1], boxW - 8), bx + 4, by + 13, i == 1 ? GOLD : TEXT, false);
-			if (stats.get(i)[2] != null && hovered(bx, by, boxW, 24)) {
-				tooltip = List.of(Component.literal(stats.get(i)[2]));
-			}
-		}
-		// with one line below them the boxes fit into the smallest size of the menu without scrolling
-		int line = y + (stats.size() + 1) / 2 * 26 + 2;
-		if (details != null) {
+		int height = PvStyle.widget(this, g, x, y, half, "SkyBlock", List.of(
+				new PvStyle.Line("Level", String.valueOf(summary.level()), AQUA,
+						details == null ? null : whole(details.skyblockXp()) + " SkyBlock XP"),
+				new PvStyle.Line("Game Stage", orDash(summary.stage()), GREEN, null),
+				new PvStyle.Line("Catacombs", String.valueOf(catacombs), GREEN, null),
+				new PvStyle.Line("Skill Average", String.format(Locale.US, "%.2f", skillAverage()), GREEN, null),
+				new PvStyle.Line("Magical Power", whole(summary.magicalPower()), AQUA, null)));
+		PvStyle.widget(this, g, x + half + 4, y, width - half - 4, "Profile", List.of(
+				new PvStyle.Line("Net Worth", summary.networth() == null ? "-" : compact(summary.networth()), GOLD,
+						summary.networth() == null ? null : whole(summary.networth()) + " coins"),
+				new PvStyle.Line("Secrets", details == null ? "..." : whole(details.secrets()), GREEN, "Dungeon secrets found"),
+				new PvStyle.Line("Name", profileName() + mode, AQUA, profileName() + mode),
+				new PvStyle.Line("Created", created == null ? "-"
+						: created.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)), AQUA, null),
+				new PvStyle.Line("Age", created == null ? "-" : age(created), AQUA, created == null ? null : age(created))));
+		int end = y + height;
+		if (details != null && !details.socials().isEmpty()) {
+			List<PvStyle.Line> links = new ArrayList<>();
 			for (String social : details.socials()) {
-				g.text(font, fit(social, width), x, line, DIM, false);
-				line += 11;
+				// "Discord: name"
+				int colon = social.indexOf(": ");
+				links.add(new PvStyle.Line(colon < 0 ? "Link" : social.substring(0, colon),
+						colon < 0 ? social : social.substring(colon + 2), AQUA, social));
 			}
+			end += 4 + PvStyle.widget(this, g, x, end + 4, width, "Links", links);
 		}
-		return line - y;
+		return end - y;
 	}
 
 	private static String age(LocalDate since) {
@@ -502,7 +510,7 @@ public final class PvScreen extends Screen {
 		}
 		if (analysisResult() == null) {
 			g.text(font, analysisFailed ? "This profile could not be analysed." : "Loading garden, museum and collections ...",
-					cx, y + 2, analysisFailed ? RED : DIM, false);
+					cx, y + 2, analysisFailed ? RED : DIM, true);
 			return 14;
 		}
 		if (area != null) {
@@ -513,48 +521,59 @@ public final class PvScreen extends Screen {
 			}
 		}
 		int start = y;
-		int third = (cw - 8) / 3;
-		// overall completion, game stage and what both are compared with
-		for (int i = 0; i < 3; i++) {
-			g.fill(cx + i * (third + 4), y, cx + i * (third + 4) + third, y + 38, BOX);
-		}
-		g.text(font, fit("Overall Completion", third - 8), cx + 4, y + 3, DIM, false);
-		g.text(font, percent(analysis.overall()), cx + 4, y + 15, TEXT, false);
-		bar(g, cx + 4, y + 30, third - 8, analysis.overall(), PURPLE);
-		int middle = cx + third + 4;
-		g.text(font, "Game Stage", middle + 4, y + 3, DIM, false);
-		g.text(font, fit(analysis.stage(), third - 8), middle + 4, y + 15, GOLD, false);
-		g.text(font, fit(String.format(Locale.US, "%.1f%% of reference", analysis.overall() * 100), third - 8), middle + 4, y + 27, DIM, false);
-		int last = cx + 2 * (third + 4);
-		g.text(font, "Reference", last + 4, y + 3, DIM, false);
-		g.text(font, fit("Max Level: " + whole(analysis.reference().skyblockLevel()), third - 8), last + 4, y + 15, TEXT, false);
-		g.text(font, fit("Max Acc. Power: " + whole(analysis.reference().magicalPower()), third - 8), last + 4, y + 27, TEXT, false);
-		if (hovered(last, y, third, 38)) {
-			tooltip = List.of(Component.literal("The best players known:"),
-					Component.literal("SkyBlock level " + whole(analysis.reference().skyblockLevel())),
-					Component.literal("Accessory power " + whole(analysis.reference().magicalPower())));
-		}
-		y += 44;
+		PvAnalysis.Reference best = analysis.reference();
+		y += PvStyle.widget(this, g, cx, y, cw, "Profile Analysis", List.of(
+				new PvStyle.Line("Overall Completion", percent(analysis.overall()), AQUA,
+						String.format(Locale.US, "%.1f%% of the best players' SkyBlock level", analysis.overall() * 100)),
+				new PvStyle.Line("Game Stage", analysis.stage(), GREEN, null),
+				new PvStyle.Line("Best players", "Level " + whole(best.skyblockLevel()) + ", " + whole(best.magicalPower()) + " power",
+						GOLD, "The highest SkyBlock level and magical power known"))) + 4;
 
-		int boxW = (cw - 8) / 3;
-		List<PvAnalysis.Card> cards = analysis.cards();
-		for (int i = 0; i < cards.size(); i++) {
-			card(g, cards.get(i), cx + (i % 3) * (boxW + 4), y + (i / 3) * 27, boxW, top);
+		// the areas in three cards; one that is in no list goes into the last
+		List<List<PvAnalysis.Card>> columns = new ArrayList<>();
+		for (int i = 0; i < ANALYSIS_TITLES.length; i++) {
+			columns.add(new ArrayList<>());
 		}
-		y += (cards.size() + 2) / 3 * 27 + 4;
+		for (PvAnalysis.Card card : analysis.cards()) {
+			int column = ANALYSIS_TITLES.length - 1;
+			for (int i = 0; i < ANALYSIS_AREA_LISTS.size(); i++) {
+				if (ANALYSIS_AREA_LISTS.get(i).contains(card.id())) {
+					column = i;
+				}
+			}
+			columns.get(column).add(card);
+		}
+		int width = (cw - 8) / 3;
+		int tallest = 0;
+		for (int i = 0; i < columns.size(); i++) {
+			int x = cx + i * (width + 4);
+			int height = PvStyle.widgetHeight(columns.get(i).size());
+			PvStyle.box(g, x, y, x + width, y + height, BOX);
+			g.text(font, ANALYSIS_TITLES[i], x + 6, y + 5, GOLD, true);
+			for (int row = 0; row < columns.get(i).size(); row++) {
+				areaLine(g, columns.get(i).get(row), x, y + 18 + row * PvStyle.LINE, width, top);
+			}
+			tallest = Math.max(tallest, height);
+		}
+		y += tallest + 4;
 
-		y = radar(g, y, cards.stream().filter(PvAnalysis.Card::available).toList());
+		y = radar(g, y, analysis.cards().stream().filter(PvAnalysis.Card::available).toList());
 		return y - start + 2;
 	}
 
-	private void card(GuiGraphicsExtractor g, PvAnalysis.Card card, int x, int y, int width, int top) {
-		boolean hover = hovered(x, y, width, 24);
-		g.fill(x, y, x + width, y + 24, hover ? HOVER : BOX);
+	/** "Area: 81%", colored by how far it is; a click shows everything in it. */
+	private void areaLine(GuiGraphicsExtractor g, PvAnalysis.Card card, int x, int y, int width, int top) {
+		boolean hover = hovered(x + 2, y - 2, width - 4, PvStyle.LINE);
+		if (hover) {
+			PvStyle.box(g, x + 2, y - 2, x + width - 2, y + 10, HOVER);
+		}
 		String value = card.available() ? percent(card.completion()) : "No data";
-		g.text(font, fit(card.label(), width - font.width(value) - 10), x + 3, y + 4, TEXT, false);
-		right(g, value, x + width - 3, y + 4, !card.available() || card.completion() >= 0.9995 ? GOLD : DIM);
-		bar(g, x + 3, y + 17, width - 6, card.available() ? card.completion() : 0, PURPLE);
-		area(x, y, width, 24, top, () -> {
+		int color = !card.available() ? DIM : card.completion() >= 0.75 ? GREEN : card.completion() >= 0.4 ? AQUA : RED;
+		// the long names are shortened so that they fit next to their value
+		String label = card.label().replace("Abiphone Contacts", "Abiphone").replace("Consumable Items", "Consumables");
+		g.text(font, fit(label + ":", width - font.width(value) - 14), x + 6, y, TEXT, true);
+		right(g, value, x + width - 6, y, color);
+		area(x + 2, y - 2, width - 4, PvStyle.LINE, top, () -> {
 			area = card.id();
 			scroll = 0;
 		});
@@ -575,13 +594,13 @@ public final class PvScreen extends Screen {
 	private int areaPage(GuiGraphicsExtractor g, int y, int top, PvAnalysis.Card card) {
 		int start = y;
 		boolean back = hovered(cx, y, 40, 14);
-		g.fill(cx, y, cx + 40, y + 14, back ? HOVER : BOX);
+		PvStyle.box(g, cx, y, cx + 40, y + 14, back ? HOVER : BOX);
 		g.centeredText(font, "< Back", cx + 20, y + 3, TEXT);
 		area(cx, y, 40, 14, top, () -> {
 			area = null;
 			scroll = 0;
 		});
-		g.text(font, card.label(), cx + 46, y + 3, TEXT, false);
+		g.text(font, card.label(), cx + 46, y + 3, TEXT, true);
 		int target = switch (card.id()) {
 			case "skills" -> SKILLS;
 			case "accessories" -> INVENTORY;
@@ -594,7 +613,7 @@ public final class PvScreen extends Screen {
 		right(g, value, cx + cw - (target >= 0 ? 66 : 4), y + 3, GOLD);
 		if (target >= 0) {
 			int x = cx + cw - 60;
-			g.fill(x, y, x + 60, y + 14, hovered(x, y, 60, 14) ? HOVER : BOX);
+			PvStyle.box(g, x, y, x + 60, y + 14, hovered(x, y, 60, 14) ? HOVER : BOX);
 			g.centeredText(font, "Open tab", x + 30, y + 3, TEXT);
 			area(x, y, 60, 14, top, () -> {
 				tab = target;
@@ -604,14 +623,14 @@ public final class PvScreen extends Screen {
 		}
 		y += 18;
 		if (!card.available()) {
-			g.text(font, fit("The player's API settings hide this data, or it could not be loaded.", cw), cx, y, DIM, false);
+			g.text(font, fit("The player's API settings hide this data, or it could not be loaded.", cw), cx, y, DIM, true);
 			return y + 12 - start;
 		}
-		g.text(font, whole(Math.round(card.earned())) + " / " + whole(Math.round(card.max())) + " SkyBlock XP", cx, y, DIM, false);
-		bar(g, cx, y + 11, cw, card.completion(), PURPLE);
+		g.text(font, whole(Math.round(card.earned())) + " / " + whole(Math.round(card.max())) + " SkyBlock XP", cx, y, DIM, true);
+		bar(g, cx, y + 11, cw, card.completion(), AQUA);
 		y += 18;
 		for (PvAnalysis.Metric metric : card.metrics()) {
-			g.text(font, fit(metric.label(), cw - 150), cx, y, TEXT, false);
+			g.text(font, fit(metric.label(), cw - 150), cx, y, TEXT, true);
 			right(g, percent(metric.value()), cx + cw - 94, y, DIM);
 			bar(g, cx + cw - 90, y + 3, 90, metric.value(), metric.value() >= 1 ? GOLD : GREEN);
 			y += 11;
@@ -628,7 +647,7 @@ public final class PvScreen extends Screen {
 		}
 		int radius = 74;
 		int height = 2 * radius + 66;
-		g.fill(cx, y, cx + cw, y + height, 0x66000000);
+		PvStyle.box(g, cx, y, cx + cw, y + height, BOX);
 		int mx = cx + cw / 2;
 		int my = y + height / 2;
 		double[] xs = new double[count];
@@ -649,13 +668,13 @@ public final class PvScreen extends Screen {
 			xs[i] = mx + Math.cos(angle) * size;
 			ys[i] = my + Math.sin(angle) * size;
 		}
-		fillShape(g, xs, ys, 0x708E7CF0);
+		fillShape(g, xs, ys, (AQUA & 0xFFFFFF) | 0x50000000);
 		int[] labelY = labelRows(count, my, radius);
 		for (int i = 0; i < count; i++) {
-			line(g, xs[i], ys[i], xs[(i + 1) % count], ys[(i + 1) % count], 0xFFB7A8FF);
+			line(g, xs[i], ys[i], xs[(i + 1) % count], ys[(i + 1) % count], AQUA);
 		}
 		for (int i = 0; i < count; i++) {
-			g.fill((int) xs[i] - 1, (int) ys[i] - 1, (int) xs[i] + 2, (int) ys[i] + 2, 0xFFFFFFFF);
+			PvStyle.box(g, (int) xs[i] - 1, (int) ys[i] - 1, (int) xs[i] + 2, (int) ys[i] + 2, 0xFFFFFFFF);
 			double angle = angle(i, count);
 			double cos = Math.cos(angle);
 			int lx = (int) Math.round(mx + cos * (radius + 6));
@@ -664,7 +683,7 @@ public final class PvScreen extends Screen {
 					.replace(" Shop", "").replace(" Isle", "");
 			int width = font.width(name);
 			int tx = cos > 0.05 ? lx : cos < -0.05 ? lx - width : lx - width / 2;
-			g.text(font, name, tx, ly, DIM, false);
+			g.text(font, name, tx, ly, DIM, true);
 			if (hovered(tx, ly, width, 9) || hovered((int) xs[i] - 3, (int) ys[i] - 3, 7, 7)) {
 				tooltip = List.of(Component.literal(cards.get(i).label() + ": " + percent(cards.get(i).completion())));
 			}
@@ -725,7 +744,7 @@ public final class PvScreen extends Screen {
 			double at = steps == 0 ? 0 : (double) i / steps;
 			int x = (int) Math.round(x1 + (x2 - x1) * at);
 			int y = (int) Math.round(y1 + (y2 - y1) * at);
-			g.fill(x, y, x + 1, y + 1, color);
+			PvStyle.box(g, x, y, x + 1, y + 1, color);
 		}
 	}
 
@@ -747,7 +766,7 @@ public final class PvScreen extends Screen {
 				int from = (int) Math.round(edges.get(i));
 				int to = (int) Math.round(edges.get(i + 1));
 				if (to > from) {
-					g.fill(from, row, to, row + 1, color);
+					PvStyle.box(g, from, row, to, row + 1, color);
 				}
 			}
 		}
@@ -768,9 +787,9 @@ public final class PvScreen extends Screen {
 		double cap = summary.skills().stream().mapToInt(skill -> summary.skillCaps().getOrDefault(skill.key(), 60)).average().orElse(60);
 		double average = skillAverage();
 		boolean full = average >= cap - 0.001;
-		g.fill(cx, y, cx + cw, y + 24, BOX);
-		g.text(font, "Skill Average  " + String.format(Locale.US, "%.2f", average) + (full ? "  (MAX)" : ""), cx + 4, y + 4, full ? GOLD : TEXT, false);
-		right(g, String.format(Locale.US, "%.2f / %.2f", average, cap), cx + cw - 4, y + 4, DIM);
+		PvStyle.box(g, cx, y, cx + cw, y + 24, BOX);
+		g.text(font, "Skill Average  " + String.format(Locale.US, "%.2f", average) + (full ? "  (MAX)" : ""), cx + 4, y + 4, full ? GOLD : TEXT, true);
+		right(g, String.format(Locale.US, "%.2f / %.2f", average, cap), cx + cw - 4, y + 4, AQUA);
 		bar(g, cx + 4, y + 17, cw - 8, average / cap, full ? GOLD : GREEN);
 
 		int boxW = (cw - 4) / 2;
@@ -792,11 +811,11 @@ public final class PvScreen extends Screen {
 	/** A box with an icon, a name, a level, a line of text and a bar. */
 	void progressBox(GuiGraphicsExtractor g, int x, int y, int width, Item icon, String name, String level, String text,
 			double fraction, boolean maxed) {
-		g.fill(x, y, x + width, y + 30, BOX);
+		PvStyle.box(g, x, y, x + width, y + 30, BOX);
 		g.item(new ItemStack(icon), x + 3, y + 5);
-		g.text(font, name, x + 23, y + 3, TEXT, false);
-		right(g, level, x + width - 4, y + 3, maxed ? GOLD : TEXT);
-		g.text(font, fit(text, width - 27), x + 23, y + 14, DIM, false);
+		g.text(font, name, x + 23, y + 3, TEXT, true);
+		right(g, level, x + width - 4, y + 3, maxed ? GOLD : AQUA);
+		g.text(font, fit(text, width - 27), x + 23, y + 14, DIM, true);
 		bar(g, x + 23, y + 25, width - 27, fraction, maxed ? GOLD : GREEN);
 	}
 
@@ -822,29 +841,29 @@ public final class PvScreen extends Screen {
 		int top = y;
 		List<PvSummary.Progress> list = summary.slayers();
 		if (list.isEmpty()) {
-			g.text(font, "No slayer data.", cx, y + 2, DIM, false);
+			g.text(font, "No slayer data.", cx, y + 2, DIM, true);
 			return 14;
 		}
 		double total = list.stream().mapToDouble(PvSummary.Progress::xp).sum();
-		g.text(font, "Total slayer XP: " + whole(total), cx, y + 1, DIM, false);
+		g.text(font, "Total slayer XP: " + whole(total), cx, y + 1, DIM, true);
 		y += 13;
 		for (PvSummary.Progress slayer : list) {
 			PvLevels.Step step = PvLevels.slayer(slayer.key(), slayer.xp());
 			int[] kills = details == null ? null : details.slayerKills().get(slayer.key());
 			int height = kills == null ? 30 : 42;
-			g.fill(cx, y, cx + cw, y + height, BOX);
+			PvStyle.box(g, cx, y, cx + cw, y + height, BOX);
 			g.item(new ItemStack(slayerIcon(slayer.key())), cx + 3, y + 5);
-			g.text(font, slayerName(slayer.key()), cx + 23, y + 3, TEXT, false);
-			right(g, "Lvl " + slayer.level() + (step.maxed() ? " (MAX)" : ""), cx + cw - 4, y + 3, step.maxed() ? GOLD : TEXT);
+			g.text(font, slayerName(slayer.key()), cx + 23, y + 3, TEXT, true);
+			right(g, "Lvl " + slayer.level() + (step.maxed() ? " (MAX)" : ""), cx + cw - 4, y + 3, step.maxed() ? GOLD : AQUA);
 			g.text(font, step.maxed() ? whole(slayer.xp()) + " XP  (+" + whole(step.into()) + " over the last level)"
-					: whole(step.into()) + " / " + whole(step.needed()) + " XP to the next level", cx + 23, y + 14, DIM, false);
+					: whole(step.into()) + " / " + whole(step.needed()) + " XP to the next level", cx + 23, y + 14, DIM, true);
 			bar(g, cx + 23, y + 25, cw - 27, step.fraction(), step.maxed() ? GOLD : GREEN);
 			if (kills != null) {
 				int x = cx + 23;
 				for (int tier = 0; tier < kills.length; tier++) {
 					String chip = "T" + (tier + 1) + " " + compact(kills[tier]);
-					g.fill(x, y + 30, x + font.width(chip) + 6, y + 40, kills[tier] > 0 ? 0xFF2C5A47 : SLOT);
-					g.text(font, chip, x + 3, y + 31, kills[tier] > 0 ? TEXT : DIM, false);
+					PvStyle.box(g, x, y + 30, x + font.width(chip) + 6, y + 40, kills[tier] > 0 ? PvStyle.DONE : SLOT);
+					g.text(font, chip, x + 3, y + 31, kills[tier] > 0 ? TEXT : DIM, true);
 					if (hovered(x, y + 30, font.width(chip) + 6, 10)) {
 						tooltip = List.of(Component.literal(whole(kills[tier]) + " tier " + (tier + 1) + " bosses"));
 					}
@@ -898,7 +917,7 @@ public final class PvScreen extends Screen {
 			sum += step.level() + step.fraction();
 		}
 		if (!summary.classes().isEmpty()) {
-			g.text(font, "Class Average: " + String.format(Locale.US, "%.2f", sum / summary.classes().size()), cx, y + 1, DIM, false);
+			g.text(font, "Class Average: " + String.format(Locale.US, "%.2f", sum / summary.classes().size()), cx, y + 1, DIM, true);
 			y += 12;
 			int boxW = (cw - 4) / 2;
 			for (int i = 0; i < summary.classes().size(); i++) {
@@ -921,7 +940,7 @@ public final class PvScreen extends Screen {
 	}
 
 	private int floors(GuiGraphicsExtractor g, int y, String title, List<PvDetails.Floor> floors, boolean master) {
-		g.text(font, title, cx, y + 2, TEXT, false);
+		g.text(font, title, cx, y + 2, TEXT, true);
 		y += 13;
 		int boxW = (cw - 9) / 4;
 		for (int i = 0; i < floors.size(); i++) {
@@ -929,12 +948,12 @@ public final class PvScreen extends Screen {
 			int x = cx + (i % 4) * (boxW + 3);
 			int by = y + (i / 4) * 36;
 			boolean done = floor.runs() > 0;
-			g.fill(x, by, x + boxW, by + 34, done ? 0xFF2C5A47 : BOX);
-			g.text(font, master ? "M" + floor.floor() : floor.floor() == 0 ? "Entr." : "F" + floor.floor(), x + 3, by + 3, done ? TEXT : DIM, false);
-			right(g, compact(floor.runs()), x + boxW - 3, by + 3, done ? TEXT : DIM);
-			g.text(font, "Score " + (floor.bestScore() < 0 ? "-" : floor.bestScore()), x + 3, by + 13, DIM, false);
+			PvStyle.box(g, x, by, x + boxW, by + 34, done ? PvStyle.DONE : BOX);
+			g.text(font, master ? "M" + floor.floor() : floor.floor() == 0 ? "Entr." : "F" + floor.floor(), x + 3, by + 3, done ? TEXT : DIM, true);
+			right(g, compact(floor.runs()), x + boxW - 3, by + 3, done ? GREEN : DIM);
+			g.text(font, "Score " + (floor.bestScore() < 0 ? "-" : floor.bestScore()), x + 3, by + 13, DIM, true);
 			String time = floor.bestMs() > 0 ? floor.bestLabel().replace(" PB", "") + " " + time(floor.bestMs()) : "No time";
-			g.text(font, fit(time, boxW - 5), x + 3, by + 23, DIM, false);
+			g.text(font, fit(time, boxW - 5), x + 3, by + 23, DIM, true);
 			if (hovered(x, by, boxW, 34)) {
 				tooltip = List.of(Component.literal(whole(floor.runs()) + (floor.runs() == 1 ? " run" : " runs")),
 						Component.literal("Best score: " + (floor.bestScore() < 0 ? "-" : floor.bestScore())),
@@ -982,13 +1001,13 @@ public final class PvScreen extends Screen {
 		int start = y;
 		for (Pet pet : pets) {
 			if (pet.pet().active()) {
-				g.fill(cx, y, cx + cw, y + 28, BOX);
+				PvStyle.box(g, cx, y, cx + cw, y + 28, BOX);
 				g.item(head(pet.head()), cx + 5, y + 6);
-				g.text(font, "Active Pet: ", cx + 26, y + 4, DIM, false);
-				g.text(font, PvPets.name(pet.pet().type()), cx + 26 + font.width("Active Pet: "), y + 4, rarityColor(pet.rarity()), false);
+				g.text(font, "Active Pet: ", cx + 26, y + 4, DIM, true);
+				g.text(font, PvPets.name(pet.pet().type()), cx + 26 + font.width("Active Pet: "), y + 4, rarityColor(pet.rarity()), true);
 				PvPets.Level level = pet.level();
 				g.text(font, "Level " + level.level() + (level.maxed() ? "  MAX LEVEL"
-						: "  -  " + compact(level.into()) + " / " + compact(level.needed()) + " XP to the next level"), cx + 26, y + 16, TEXT, false);
+						: "  -  " + compact(level.into()) + " / " + compact(level.needed()) + " XP to the next level"), cx + 26, y + 16, TEXT, true);
 				if (hovered(cx, y, cw, 28)) {
 					tooltip = petText(pet);
 				}
@@ -1008,21 +1027,21 @@ public final class PvScreen extends Screen {
 				.sorted(Comparator.comparing(PvPets::name)).toList();
 		int have = all.size() - missing.size();
 		g.text(font, "Collection: " + have + " / " + all.size() + String.format(Locale.US, " (%.1f%%)", all.isEmpty() ? 0 : 100.0 * have / all.size()),
-				cx, y + 1, DIM, false);
+				cx, y + 1, DIM, true);
 		y += 13;
 		y = petGrid(g, y, top, "Pets", unique);
 		y = petGrid(g, y, top, "More pets", more);
 		if (!missing.isEmpty()) {
-			g.text(font, "Missing pets (" + missing.size() + ")", cx, y + 1, TEXT, false);
+			g.text(font, "Missing pets (" + missing.size() + ")", cx, y + 1, TEXT, true);
 			y += 12;
 			int columns = cw / 20;
 			for (int i = 0; i < missing.size(); i++) {
 				int x = cx + (i % columns) * 20;
 				int by = y + (i / columns) * 20;
 				if (by > top - 20 && by < cy + ch) {
-					g.fill(x, by, x + 19, by + 19, SLOT);
+					PvStyle.box(g, x, by, x + 19, by + 19, SLOT);
 					g.item(head(PvPets.head(missing.get(i), "LEGENDARY", null)), x + 1, by + 1);
-					g.fill(x, by, x + 19, by + 19, 0xB0252B3B);
+					PvStyle.box(g, x, by, x + 19, by + 19, 0xC0000000);
 					if (hovered(x, by, 19, 19)) {
 						tooltip = List.of(Component.literal(PvPets.name(missing.get(i))), Component.literal("§7Not in this profile"));
 					}
@@ -1037,7 +1056,7 @@ public final class PvScreen extends Screen {
 		if (list.isEmpty()) {
 			return y;
 		}
-		g.text(font, title + " (" + list.size() + ")", cx, y + 1, TEXT, false);
+		g.text(font, title + " (" + list.size() + ")", cx, y + 1, TEXT, true);
 		y += 12;
 		int columns = cw / 20;
 		for (int i = 0; i < list.size(); i++) {
@@ -1047,7 +1066,7 @@ public final class PvScreen extends Screen {
 			if (by <= top - 20 || by >= cy + ch) {
 				continue; // not visible: its skin is not loaded for nothing
 			}
-			g.fill(x, by, x + 19, by + 19, pet.pet().active() ? 0xFF2C7A4F : rarityColor(pet.rarity()) & 0x55FFFFFF);
+			PvStyle.box(g, x, by, x + 19, by + 19, pet.pet().active() ? 0x8055FF55 : rarityColor(pet.rarity()) & 0x55FFFFFF);
 			ItemStack icon = head(pet.head());
 			g.item(icon, x + 1, by + 1);
 			g.itemDecorations(font, icon, x + 1, by + 2, String.valueOf(pet.level().level()));
@@ -1110,7 +1129,7 @@ public final class PvScreen extends Screen {
 		}
 		List<PvDetails.Storage> storages = details.storages();
 		if (storages.isEmpty()) {
-			g.text(font, "No items: this player may have switched off the inventory API.", cx, y + 2, DIM, false);
+			g.text(font, "No items: this player may have switched off the inventory API.", cx, y + 2, DIM, true);
 			return 14;
 		}
 		String query = itemSearch.getValue().trim().toLowerCase(Locale.ROOT);
@@ -1128,8 +1147,8 @@ public final class PvScreen extends Screen {
 				y += 14;
 			}
 			boolean hover = hovered(x, y, width, 12);
-			g.fill(x, y, x + width, y + 12, i == storage ? 0xFF2C6A8A : hover ? HOVER : BOX);
-			g.text(font, label, x + 4, y + 2, TEXT, false);
+			PvStyle.box(g, x, y, x + width, y + 12, i == storage ? PvStyle.PICKED : hover ? HOVER : BOX);
+			g.text(font, label, x + 4, y + 2, TEXT, true);
 			int chosen = i;
 			area(x, y, width, 12, top, () -> {
 				storage = chosen;
@@ -1158,7 +1177,7 @@ public final class PvScreen extends Screen {
 	}
 
 	private void pageButton(GuiGraphicsExtractor g, String label, int x, int y, int top, int step, int pages) {
-		g.fill(x, y, x + 14, y + 12, hovered(x, y, 14, 12) ? HOVER : BOX);
+		PvStyle.box(g, x, y, x + 14, y + 12, hovered(x, y, 14, 12) ? HOVER : BOX);
 		g.centeredText(font, label, x + 7, y + 2, TEXT);
 		area(x, y, 14, 12, top, () -> page = Math.floorMod(page + step, pages));
 	}
@@ -1180,7 +1199,7 @@ public final class PvScreen extends Screen {
 		int columns = cw / CELL;
 		int shown = Math.min(found.size(), MAX_FOUND);
 		g.text(font, found.size() + (found.size() == 1 ? " item matches" : " items match")
-				+ (found.size() > shown ? ", the first " + shown + " are shown" : ""), cx, y + 1, DIM, false);
+				+ (found.size() > shown ? ", the first " + shown + " are shown" : ""), cx, y + 1, DIM, true);
 		for (int i = 0; i < shown; i++) {
 			slot(g, found.get(i).item(), cx + (i % columns) * CELL, y + 13 + (i / columns) * CELL, top, found.get(i).where());
 		}
@@ -1191,7 +1210,7 @@ public final class PvScreen extends Screen {
 		if (y <= top - CELL || y >= cy + ch) {
 			return; // not visible: nothing has to be converted
 		}
-		g.fill(x, y, x + CELL - 1, y + CELL - 1, SLOT);
+		PvStyle.box(g, x, y, x + CELL - 1, y + CELL - 1, SLOT);
 		if (item == null) {
 			return;
 		}
@@ -1202,7 +1221,7 @@ public final class PvScreen extends Screen {
 			g.itemDecorations(font, stack, x + 1, y + 1, String.valueOf(count));
 		}
 		if (hovered(x, y, CELL - 1, CELL - 1)) {
-			g.fill(x, y, x + CELL - 1, y + CELL - 1, 0x50FFFFFF);
+			PvStyle.box(g, x, y, x + CELL - 1, y + CELL - 1, 0x50FFFFFF);
 			tooltipItem = stack;
 			tooltip = where == null ? null : List.of(Component.literal("§8In: " + where));
 		}
@@ -1215,7 +1234,7 @@ public final class PvScreen extends Screen {
 		int boxW = (cw - 4) / 2;
 		for (PvAnalysis.Group group : groups) {
 			y += 5;
-			g.text(font, group.title(), cx, y, GOLD, false);
+			g.text(font, group.title(), cx, y, GOLD, true);
 			// a list without states (kills, owned accessories) has no count of finished things
 			boolean counted = group.entries().stream().anyMatch(entry -> !entry.text().isEmpty() && entry.value() > 0
 					|| entry.text().equals("Missing"));
@@ -1231,16 +1250,16 @@ public final class PvScreen extends Screen {
 				}
 				PvAnalysis.Entry entry = entries.get(i);
 				boolean complete = entry.value() >= 1 && !entry.text().isEmpty();
-				g.fill(x, by, x + boxW, by + 15, complete ? 0xFF2C5A47 : BOX);
+				PvStyle.box(g, x, by, x + boxW, by + 15, complete ? PvStyle.DONE : BOX);
 				// the name and the state share the box without running into each other
 				int stateWidth = Math.min(font.width(entry.text()), boxW / 2);
-				g.text(font, fit(entry.name(), boxW - stateWidth - (stateWidth > 0 ? 12 : 6)), x + 3, by + 3,
-						complete || entry.text().isEmpty() ? TEXT : DIM, false);
+				g.text(font, fit(entry.name(), boxW - stateWidth - (stateWidth > 0 ? 12 : 6)), x + 3, by + 3, TEXT, true);
 				if (stateWidth > 0) {
-					right(g, fit(entry.text(), boxW / 2), x + boxW - 3, by + 3, complete ? TEXT : DIM);
+					right(g, fit(entry.text(), boxW / 2), x + boxW - 3, by + 3,
+							complete ? GREEN : entry.text().equals("Missing") ? RED : AQUA);
 				}
 				if (!complete && entry.value() > 0 && entry.value() < 1) {
-					g.fill(x, by + 13, x + (int) (boxW * entry.value()), by + 15, GREEN);
+					PvStyle.box(g, x, by + 13, x + (int) (boxW * entry.value()), by + 15, GREEN);
 				}
 				if (hovered(x, by, boxW, 15)) {
 					tooltip = entry.text().isEmpty() ? List.of(Component.literal(entry.name()))
@@ -1258,9 +1277,9 @@ public final class PvScreen extends Screen {
 		for (int i = 0; i < stats.size(); i++) {
 			int x = cx + (i % 3) * (width + 4);
 			int by = y + (i / 3) * 27;
-			g.fill(x, by, x + width, by + 25, BOX);
-			g.text(font, fit(stats.get(i)[0], width - 8), x + 4, by + 3, DIM, false);
-			g.text(font, fit(stats.get(i)[1], width - 8), x + 4, by + 14, TEXT, false);
+			PvStyle.box(g, x, by, x + width, by + 25, BOX);
+			g.text(font, fit(stats.get(i)[0], width - 8), x + 4, by + 3, TEXT, true);
+			g.text(font, fit(stats.get(i)[1], width - 8), x + 4, by + 14, AQUA, true);
 			if (hovered(x, by, width, 25)) {
 				tooltip = List.of(Component.literal(stats.get(i)[0]), Component.literal("§7" + stats.get(i)[1]));
 			}
@@ -1291,13 +1310,13 @@ public final class PvScreen extends Screen {
 	}
 
 	void text(GuiGraphicsExtractor g, String text, int x, int y, int color) {
-		g.text(font, text, x, y, color, false);
+		g.text(font, text, x, y, color, true);
 	}
 
 	// ---- helpers -------------------------------------------------------------------------------
 
 	int waiting(GuiGraphicsExtractor g, int y) {
-		g.text(font, problem != null ? problem : "Loading ...", cx, y + 2, problem != null ? RED : DIM, false);
+		g.text(font, problem != null ? problem : "Loading ...", cx, y + 2, problem != null ? RED : DIM, true);
 		return 14;
 	}
 
@@ -1325,14 +1344,14 @@ public final class PvScreen extends Screen {
 	}
 
 	void right(GuiGraphicsExtractor g, String text, int rightEdge, int y, int color) {
-		g.text(font, text, rightEdge - font.width(text), y, color, false);
+		g.text(font, text, rightEdge - font.width(text), y, color, true);
 	}
 
 	private static void bar(GuiGraphicsExtractor g, int x, int y, int width, double fraction, int color) {
-		g.fill(x, y, x + width, y + 3, SLOT);
+		PvStyle.box(g, x, y, x + width, y + 3, SLOT);
 		int filled = (int) Math.round(width * Math.max(0, Math.min(1, fraction)));
 		if (filled > 0) {
-			g.fill(x, y, x + filled, y + 3, color);
+			PvStyle.box(g, x, y, x + filled, y + 3, color);
 		}
 	}
 

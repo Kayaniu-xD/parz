@@ -87,7 +87,7 @@ final class PvUpgradePage {
 			load();
 		}
 		if (problem != null) {
-			screen.text(g, screen.fit(problem, screen.cw), screen.cx, y + 2, 0xFFFF7070);
+			screen.text(g, screen.fit(problem, screen.cw), screen.cx, y + 2, PvStyle.RED);
 			return 14;
 		}
 		if (sections == null) {
@@ -118,7 +118,7 @@ final class PvUpgradePage {
 		int x = screen.cx + 42;
 		x = button(g, "-10", x, y, 26, top, () -> aim(target - 10));
 		x = button(g, "-1", x, y, 20, top, () -> aim(target - 1));
-		g.fill(x, y, x + 36, y + 14, PvScreen.SLOT);
+		PvStyle.box(g, x, y, x + 36, y + 14, PvScreen.SLOT);
 		g.centeredText(screen.font(), String.valueOf(target), x + 18, y + 3, PvScreen.GOLD);
 		x += 39;
 		x = button(g, "+1", x, y, 20, top, () -> aim(target + 1));
@@ -132,7 +132,7 @@ final class PvUpgradePage {
 				new String[]{"Upgrades", !ready ? "..." : PvScreen.whole(plan.picks().size())}));
 		if (ready && !plan.enough()) {
 			screen.text(g, screen.fit("Not reachable: only " + PvScreen.whole(plan.xp()) + " XP of it can be bought.", screen.cw),
-					screen.cx, y, 0xFFFFAA55);
+					screen.cx, y, PvStyle.GOLD);
 			y += 12;
 		}
 		button(g, "Show the upgrades of this plan", screen.cx, y, screen.cw, top, () -> show(PLAN));
@@ -146,15 +146,15 @@ final class PvUpgradePage {
 			int left = screen.cx + (i % 3) * (width + 4);
 			int upper = y + (i / 3) * 27;
 			boolean hover = screen.hovered(left, upper, width, 25);
-			g.fill(left, upper, left + width, upper + 25, hover ? PvScreen.HOVER : PvScreen.BOX);
+			PvStyle.box(g, left, upper, left + width, upper + 25, hover ? PvScreen.HOVER : PvScreen.BOX);
 			screen.text(g, screen.fit(section.title(), width - 8), left + 4, upper + 3, PvScreen.TEXT);
 			String line = section.unavailable() != null ? "No data" : section.chains().isEmpty() ? "All done"
 					: "+" + PvScreen.compact(section.xp()) + " XP";
-			screen.text(g, line, left + 4, upper + 14, section.chains().isEmpty() && section.unavailable() == null
-					? PvScreen.GOLD : PvScreen.DIM);
+			screen.text(g, line, left + 4, upper + 14, section.unavailable() != null ? PvScreen.DIM
+					: section.chains().isEmpty() ? PvScreen.GOLD : PvStyle.GREEN);
 			double rate = section.bestRate();
 			if (rate < Double.POSITIVE_INFINITY && screen.font().width(line) + screen.font().width(perXp(rate) + "/XP") < width - 12) {
-				screen.right(g, perXp(rate) + "/XP", left + width - 4, upper + 14, PvScreen.DIM);
+				screen.right(g, perXp(rate) + "/XP", left + width - 4, upper + 14, PvStyle.AQUA);
 			}
 			if (hover) {
 				List<Component> lines = new ArrayList<>();
@@ -242,11 +242,11 @@ final class PvUpgradePage {
 		}
 		int end = screen.cx + screen.cw;
 		boolean hover = screen.hovered(screen.cx, y, screen.cw, ROW - 1);
-		g.fill(screen.cx, y, end, y + ROW - 1, hover ? PvScreen.HOVER : PvScreen.BOX);
+		PvStyle.box(g, screen.cx, y, end, y + ROW - 1, hover ? PvScreen.HOVER : PvScreen.BOX);
 		screen.text(g, screen.fit(step.name(), screen.cw - 145), screen.cx + 3, y + 3, step.price() == null ? PvScreen.DIM : PvScreen.TEXT);
-		screen.right(g, "+" + PvScreen.compact(step.xp()), end - 112, y + 3, PvScreen.TEXT);
+		screen.right(g, "+" + PvScreen.compact(step.xp()), end - 112, y + 3, PvStyle.GREEN);
 		screen.right(g, step.price() == null ? "-" : PvScreen.compact(step.price()), end - 55, y + 3, PvScreen.GOLD);
-		screen.right(g, step.price() == null ? "-" : perXp(step.rate()), end - 3, y + 3, PvScreen.DIM);
+		screen.right(g, step.price() == null ? "-" : perXp(step.rate()), end - 3, y + 3, PvStyle.AQUA);
 		if (!hover) {
 			return;
 		}
@@ -290,7 +290,7 @@ final class PvUpgradePage {
 	}
 
 	private int button(GuiGraphicsExtractor g, String label, int x, int y, int width, int top, Runnable action) {
-		g.fill(x, y, x + width, y + 14, screen.hovered(x, y, width, 14) ? PvScreen.HOVER : PvScreen.BOX);
+		PvStyle.box(g, x, y, x + width, y + 14, screen.hovered(x, y, width, 14) ? PvScreen.HOVER : PvScreen.BOX);
 		g.centeredText(screen.font(), label, x + width / 2, y + 3, PvScreen.TEXT);
 		screen.area(x, y, width, 14, top, action);
 		return x + width + 3;

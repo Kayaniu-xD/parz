@@ -12,7 +12,7 @@ import static net.parz.pv.PvJson.obj;
 
 /** The tab Compare: the profile that is shown next to the one of another player, the better value highlighted. */
 final class PvCompare {
-	private static final int BETTER = 0xFF2C5A47;
+	private static final int BETTER = PvStyle.DONE;
 
 	/** One line of the table; the values decide who is ahead. */
 	private record Row(String label, double mine, double theirs, String mineText, String theirsText) {
@@ -78,7 +78,7 @@ final class PvCompare {
 			return 18;
 		}
 		if (problem != null) {
-			screen.text(g, screen.fit(problem, screen.cw), screen.cx, y + 4, 0xFFFF7070);
+			screen.text(g, screen.fit(problem, screen.cw), screen.cx, y + 4, PvStyle.RED);
 			return 18;
 		}
 		PvAnalysis.Result own = screen.analysisResult();
@@ -98,7 +98,7 @@ final class PvCompare {
 		int column = (screen.cw - 130) / 2;
 		int mineX = screen.cx + 130;
 		int theirsX = mineX + column;
-		g.fill(screen.cx, y, screen.cx + screen.cw, y + 14, PvScreen.BOX);
+		PvStyle.box(g, screen.cx, y, screen.cx + screen.cw, y + 14, PvScreen.BOX);
 		g.centeredText(screen.font(), screen.fit(screen.summary.name() + " (" + screen.profileName() + ")", column - 4),
 				mineX + column / 2, y + 3, PvScreen.GOLD);
 		g.centeredText(screen.font(), screen.fit(summary.name(), column - 4), theirsX + column / 2, y + 3, PvScreen.GOLD);
@@ -161,9 +161,9 @@ final class PvCompare {
 		y += 12;
 		for (Row row : rows) {
 			if (y > top - 13 && y < screen.cy + screen.ch) {
-				g.fill(screen.cx, y, mineX - 2, y + 12, PvScreen.BOX);
-				g.fill(mineX, y, theirsX - 2, y + 12, row.mine() > row.theirs() ? BETTER : PvScreen.SLOT);
-				g.fill(theirsX, y, screen.cx + screen.cw, y + 12, row.theirs() > row.mine() ? BETTER : PvScreen.SLOT);
+				PvStyle.box(g, screen.cx, y, mineX - 2, y + 12, PvScreen.BOX);
+				PvStyle.box(g, mineX, y, theirsX - 2, y + 12, row.mine() > row.theirs() ? BETTER : PvScreen.SLOT);
+				PvStyle.box(g, theirsX, y, screen.cx + screen.cw, y + 12, row.theirs() > row.mine() ? BETTER : PvScreen.SLOT);
 				screen.text(g, screen.fit(row.label(), 124), screen.cx + 3, y + 2, PvScreen.TEXT);
 				g.centeredText(screen.font(), row.mineText(), mineX + column / 2, y + 2, PvScreen.TEXT);
 				g.centeredText(screen.font(), row.theirsText(), theirsX + column / 2, y + 2, PvScreen.TEXT);

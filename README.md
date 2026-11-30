@@ -101,7 +101,8 @@ data of the previous account is removed.
 
 ### Profile viewer (`/pz pv`)
 A window with the main tabs of [SkyPrizm](https://skyprizm.com/), filled with the data of that website (used with the
-permission of its owner). `/pz pv` shows your own profile, `/pz pv <name>` the one of another player; the box at the
+permission of its owner), in the look of a contest tracker: a see-through black box with orange headings and bright
+values. `/pz pv` shows your own profile, `/pz pv <name>` the one of another player; the box at the
 top right looks up the next name. Click **Profile** under the name to switch between SkyBlock profiles.
 
 - **Overview**: player model (turn it with the mouse), rank, SkyBlock level, net worth, game stage, magical power,
