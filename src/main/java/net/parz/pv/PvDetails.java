@@ -28,7 +28,7 @@ import static net.parz.pv.PvJson.str;
 public record PvDetails(String profileId, List<Profile> profiles, String rank, int rankColor, List<String> socials,
 		double skyblockXp, long firstJoin, double catacombsXp, List<Floor> floors, List<Floor> masterFloors, long secrets,
 		Map<String, int[]> slayerKills, List<Pet> pets, List<Storage> storages, JsonObject member,
-		Map<String, Integer> communityUpgrades) {
+		Map<String, Integer> communityUpgrades, List<JsonObject> members) {
 
 	public record Profile(String id, String name, boolean selected, String mode) {
 	}
@@ -150,7 +150,8 @@ public record PvDetails(String profileId, List<Profile> profiles, String rank, i
 		return new PvDetails(str(chosen, "profile_id"), profiles, rank, color, socials,
 				num(obj(member, "leveling"), "experience"), (long) num(obj(member, "profile"), "first_join"),
 				num(normal, "experience"), floors(normal, 0), floors(obj(types, "master_catacombs"), 1), (long) num(dungeons, "secrets"),
-				kills, pets, storages(member), member, community);
+				kills, pets, storages(member), member, community, obj(chosen, "members").entrySet().stream()
+				.filter(entry -> entry.getValue().isJsonObject()).map(entry -> entry.getValue().getAsJsonObject()).toList());
 	}
 
 	private static String plain(String id) {

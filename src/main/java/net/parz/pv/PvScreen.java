@@ -81,6 +81,11 @@ public final class PvScreen extends Screen {
 	private PvDetails details;
 	private PvAnalysis.Reference reference;
 	private PvAnalysis.Result analysis;
+	/** The garden, museum and lists of the analysis; asked for when the analysis is opened. */
+	private PvExtras extras;
+	private boolean askedExtras = false;
+	/** The area of the analysis that is shown in full, or null for the overview. */
+	private String area;
 	private String problem;
 	private boolean asked = false;
 
@@ -308,6 +313,7 @@ public final class PvScreen extends Screen {
 			int chosen = i;
 			areas.add(new Area(x, y, width - 2, 15, () -> {
 				tab = chosen;
+				area = null;
 				scroll = 0;
 				setFocused(null);
 			}));
@@ -399,13 +405,32 @@ public final class PvScreen extends Screen {
 		if (details == null || reference == null) {
 			return waiting(g, y);
 		}
+		if (!askedExtras) {
+			askedExtras = true;
+			Minecraft client = Minecraft.getInstance();
+			PvApi.extras(details.profileId(), summary.uuid()).whenComplete((answer, error) -> client.execute(() -> {
+				extras = answer != null ? answer : new PvExtras(new com.google.gson.JsonObject(), new com.google.gson.JsonObject(),
+						new com.google.gson.JsonObject(), new com.google.gson.JsonObject(), new com.google.gson.JsonObject());
+			}));
+		}
+		if (extras == null) {
+			g.text(font, "Loading garden, museum and collections ...", cx, y + 2, DIM, false);
+			return 14;
+		}
 		if (analysis == null) {
 			try {
-				analysis = PvAnalysis.analyse(summary, details, reference);
+				analysis = PvAnalysis.analyse(summary, details, reference, extras);
 			} catch (RuntimeException e) {
 				net.parz.Debug.error("profile analysis", e);
 				g.text(font, "This profile could not be analysed.", cx, y + 2, RED, false);
 				return 14;
+			}
+		}
+		if (area != null) {
+			for (PvAnalysis.Card card : analysis.cards()) {
+				if (card.id().equals(area)) {
+					return areaPage(g, y, top, card);
+				}
 			}
 		}
 		int start = y;
@@ -440,19 +465,44 @@ public final class PvScreen extends Screen {
 		y += (cards.size() + 2) / 3 * 27 + 4;
 
 		y = radar(g, y, cards.stream().filter(PvAnalysis.Card::available).toList());
-
-		if (!analysis.missing().isEmpty()) {
-			g.text(font, "On the website, not in Parz yet:", cx, y, DIM, false);
-			y += 11;
-			for (var line : font.split(Component.literal(String.join(", ", analysis.missing())), cw)) {
-				g.text(font, line, cx, y, 0xFF7B829B, false);
-				y += 10;
-			}
-		}
 		return y - start + 2;
 	}
 
 	private void card(GuiGraphicsExtractor g, PvAnalysis.Card card, int x, int y, int width, int top) {
+		boolean hover = hovered(x, y, width, 24);
+		g.fill(x, y, x + width, y + 24, hover ? HOVER : BOX);
+		String value = card.available() ? percent(card.completion()) : "No data";
+		g.text(font, fit(card.label(), width - font.width(value) - 10), x + 3, y + 4, TEXT, false);
+		right(g, value, x + width - 3, y + 4, !card.available() || card.completion() >= 0.9995 ? GOLD : DIM);
+		bar(g, x + 3, y + 17, width - 6, card.available() ? card.completion() : 0, PURPLE);
+		area(x, y, width, 24, top, () -> {
+			area = card.id();
+			scroll = 0;
+		});
+		if (hover) {
+			List<Component> lines = new ArrayList<>();
+			lines.add(Component.literal(card.label()));
+			if (card.available()) {
+				lines.add(Component.literal("§7" + whole(Math.round(card.earned())) + " / " + whole(Math.round(card.max())) + " XP"));
+			} else {
+				lines.add(Component.literal("§7Hidden by the player's API settings, or it could not be loaded."));
+			}
+			lines.add(Component.literal("§8Click for the list"));
+			tooltip = lines;
+		}
+	}
+
+	/** One area in full: its parts and every thing in it. */
+	private int areaPage(GuiGraphicsExtractor g, int y, int top, PvAnalysis.Card card) {
+		int start = y;
+		boolean back = hovered(cx, y, 40, 14);
+		g.fill(cx, y, cx + 40, y + 14, back ? HOVER : BOX);
+		g.centeredText(font, "< Back", cx + 20, y + 3, TEXT);
+		area(cx, y, 40, 14, top, () -> {
+			area = null;
+			scroll = 0;
+		});
+		g.text(font, card.label(), cx + 46, y + 3, TEXT, false);
 		int target = switch (card.id()) {
 			case "skills" -> SKILLS;
 			case "accessories" -> INVENTORY;
@@ -461,34 +511,61 @@ public final class PvScreen extends Screen {
 			case "dungeons" -> DUNGEONS;
 			default -> -1;
 		};
-		boolean hover = hovered(x, y, width, 24);
-		g.fill(x, y, x + width, y + 24, hover && target >= 0 ? HOVER : BOX);
-		String value = card.available() ? percent(card.completion()) : "API off";
-		g.text(font, fit(card.label(), width - font.width(value) - 10), x + 3, y + 4, TEXT, false);
-		right(g, value, x + width - 3, y + 4, !card.available() ? GOLD : card.completion() >= 0.9995 ? GOLD : DIM);
-		bar(g, x + 3, y + 17, width - 6, card.available() ? card.completion() : 0, PURPLE);
+		String value = card.available() ? percent(card.completion()) : "No data";
+		right(g, value, cx + cw - (target >= 0 ? 66 : 4), y + 3, GOLD);
 		if (target >= 0) {
-			area(x, y, width, 24, top, () -> {
+			int x = cx + cw - 60;
+			g.fill(x, y, x + 60, y + 14, hovered(x, y, 60, 14) ? HOVER : BOX);
+			g.centeredText(font, "Open tab", x + 30, y + 3, TEXT);
+			area(x, y, 60, 14, top, () -> {
 				tab = target;
+				area = null;
 				scroll = 0;
 			});
 		}
-		if (hover) {
-			List<Component> lines = new ArrayList<>();
-			lines.add(Component.literal(card.label()));
-			if (card.available()) {
-				lines.add(Component.literal("§7" + whole(Math.round(card.earned())) + " / " + whole(Math.round(card.max())) + " XP"));
-				for (PvAnalysis.Metric metric : card.metrics()) {
-					lines.add(Component.literal("§8- §7" + metric.label() + ": §f" + percent(metric.value())));
-				}
-				if (target >= 0) {
-					lines.add(Component.literal("§8Click to open"));
-				}
-			} else {
-				lines.add(Component.literal("§7The player's API settings hide this data."));
-			}
-			tooltip = lines;
+		y += 18;
+		if (!card.available()) {
+			g.text(font, fit("The player's API settings hide this data, or it could not be loaded.", cw), cx, y, DIM, false);
+			return y + 12 - start;
 		}
+		g.text(font, whole(Math.round(card.earned())) + " / " + whole(Math.round(card.max())) + " SkyBlock XP", cx, y, DIM, false);
+		bar(g, cx, y + 11, cw, card.completion(), PURPLE);
+		y += 18;
+		for (PvAnalysis.Metric metric : card.metrics()) {
+			g.text(font, fit(metric.label(), cw - 150), cx, y, TEXT, false);
+			right(g, percent(metric.value()), cx + cw - 94, y, DIM);
+			bar(g, cx + cw - 90, y + 3, 90, metric.value(), metric.value() >= 1 ? GOLD : GREEN);
+			y += 11;
+		}
+		int boxW = (cw - 4) / 2;
+		for (PvAnalysis.Group group : card.groups()) {
+			y += 5;
+			g.text(font, group.title(), cx, y, GOLD, false);
+			right(g, group.finished() + " / " + group.entries().size(), cx + cw - 4, y, DIM);
+			y += 12;
+			List<PvAnalysis.Entry> entries = group.entries();
+			for (int i = 0; i < entries.size(); i++) {
+				int x = cx + (i % 2) * (boxW + 4);
+				int by = y + (i / 2) * 17;
+				if (by <= top - 17 || by >= cy + ch) {
+					continue;
+				}
+				PvAnalysis.Entry entry = entries.get(i);
+				boolean complete = entry.value() >= 1;
+				g.fill(x, by, x + boxW, by + 15, complete ? 0xFF2C5A47 : BOX);
+				int textWidth = font.width(entry.text());
+				g.text(font, fit(entry.name(), boxW - Math.min(textWidth, boxW / 2) - 10), x + 3, by + 3, complete ? TEXT : DIM, false);
+				right(g, fit(entry.text(), boxW / 2 + 10), x + boxW - 3, by + 3, complete ? TEXT : DIM);
+				if (!complete && entry.value() > 0) {
+					g.fill(x, by + 13, x + (int) (boxW * entry.value()), by + 15, GREEN);
+				}
+				if (hovered(x, by, boxW, 15)) {
+					tooltip = List.of(Component.literal(entry.name()), Component.literal("§7" + entry.text()));
+				}
+			}
+			y += (entries.size() + 1) / 2 * 17;
+		}
+		return y - start + 4;
 	}
 
 	/** The spider chart of the areas: the further out a point, the further the player is in that area. */
@@ -497,8 +574,8 @@ public final class PvScreen extends Screen {
 		if (count < 3) {
 			return y;
 		}
-		int radius = 68;
-		int height = 2 * radius + 34;
+		int radius = 74;
+		int height = 2 * radius + 66;
 		g.fill(cx, y, cx + cw, y + height, 0x66000000);
 		int mx = cx + cw / 2;
 		int my = y + height / 2;
@@ -521,6 +598,7 @@ public final class PvScreen extends Screen {
 			ys[i] = my + Math.sin(angle) * size;
 		}
 		fillShape(g, xs, ys, 0x708E7CF0);
+		int[] labelY = labelRows(count, my, radius);
 		for (int i = 0; i < count; i++) {
 			line(g, xs[i], ys[i], xs[(i + 1) % count], ys[(i + 1) % count], 0xFFB7A8FF);
 		}
@@ -529,7 +607,7 @@ public final class PvScreen extends Screen {
 			double angle = angle(i, count);
 			double cos = Math.cos(angle);
 			int lx = (int) Math.round(mx + cos * (radius + 6));
-			int ly = (int) Math.round(my + Math.sin(angle) * (radius + 8)) - 4;
+			int ly = labelY[i];
 			String name = cards.get(i).label().replace(" Tasks", "").replace(" Contacts", "").replace(" Items", "").replace(" Songs", "")
 					.replace(" Shop", "").replace(" Isle", "");
 			int width = font.width(name);
@@ -540,6 +618,48 @@ public final class PvScreen extends Screen {
 			}
 		}
 		return y + height + 5;
+	}
+
+	/**
+	 * The height of each corner's name: where the corner is, but on each side of the chart at least one line below the
+	 * name before it (near the top and bottom many corners are almost level).
+	 */
+	private static int[] labelRows(int count, int middle, int radius) {
+		int[] rows = new int[count];
+		for (int i = 0; i < count; i++) {
+			rows[i] = (int) Math.round(middle + Math.sin(angle(i, count)) * (radius + 8)) - 4;
+		}
+		for (int side : new int[]{1, -1}) {
+			List<Integer> corners = new ArrayList<>();
+			for (int i = 0; i < count; i++) {
+				if (Math.cos(angle(i, count)) * side > 0.05) {
+					corners.add(i);
+				}
+			}
+			corners.sort(Comparator.comparingDouble(i -> Math.sin(angle(i, count))));
+			// pushed down from the middle in the lower half, up from the middle in the upper half
+			int last = Integer.MIN_VALUE / 2;
+			for (int corner : corners) {
+				if (Math.sin(angle(corner, count)) >= 0) {
+					rows[corner] = Math.max(rows[corner], last + 10);
+					last = rows[corner];
+				}
+			}
+			last = Integer.MAX_VALUE / 2;
+			for (int at = corners.size() - 1; at >= 0; at--) {
+				int corner = corners.get(at);
+				if (Math.sin(angle(corner, count)) < 0) {
+					rows[corner] = Math.min(rows[corner], last - 10);
+					last = rows[corner];
+				}
+			}
+		}
+		for (int i = 0; i < count; i++) {
+			if (Math.abs(Math.cos(angle(i, count))) <= 0.05) {
+				rows[i] += Math.sin(angle(i, count)) < 0 ? -14 : 14; // the very top and bottom
+			}
+		}
+		return rows;
 	}
 
 	/** The angle of a corner of the chart, the first one at the top. */

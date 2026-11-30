@@ -37,6 +37,8 @@ public final class PvApi {
 	private static final String BASE = "https://skyprizm.com/api";
 	private static final Path OVERRIDE = FabricLoader.getInstance().getConfigDir().resolve("parz-pv.txt");
 	private static final long KEEP_MS = 5 * 60_000L;
+	/** The website's lists (collections, museum items, mobs) change only with game updates. */
+	private static final long KEEP_LISTS_MS = 60 * 60_000L;
 	/** More than any answer needs. */
 	private static final int MAX_BYTES = 24 * 1024 * 1024;
 
@@ -47,7 +49,7 @@ public final class PvApi {
 		}
 	}
 
-	private record Cached(long at, CompletableFuture<?> value) {
+	private record Cached(long until, CompletableFuture<?> value) {
 	}
 
 	private static final Map<String, Cached> cache = new ConcurrentHashMap<>();
@@ -85,6 +87,29 @@ public final class PvApi {
 		});
 	}
 
+	/** The rest the Profile Analysis needs. A part that cannot be loaded stays empty; its areas then say so. */
+	public static CompletableFuture<PvExtras> extras(String profileId, String uuid) {
+		CompletableFuture<JsonObject> garden = part("garden|" + profileId, KEEP_MS, "/garden?profile=" + encode(profileId), "garden");
+		CompletableFuture<JsonObject> museum = part("museum|" + profileId + "|" + uuid, KEEP_MS,
+				"/museum?profile=" + encode(profileId) + "&uuid=" + encode(uuid), "members");
+		CompletableFuture<JsonObject> collections = part("collections", KEEP_LISTS_MS, "/constants/collections", "constants");
+		CompletableFuture<JsonObject> museumItems = part("museum items", KEEP_LISTS_MS, "/constants/museum", "constants");
+		CompletableFuture<JsonObject> bestiary = part("bestiary", KEEP_LISTS_MS, "/constants/neu-bestiary", "constants");
+		return CompletableFuture.allOf(garden, museum, collections, museumItems, bestiary).handle((nothing, error) -> {
+			JsonObject lists = value(collections);
+			return new PvExtras(value(garden), value(museum), PvJson.obj(lists, "collections"), value(museumItems), value(bestiary));
+		});
+	}
+
+	/** One object of an answer; the future fails if it cannot be loaded, so it is asked for again next time. */
+	private static CompletableFuture<JsonObject> part(String key, long keep, String path, String field) {
+		return cached(key, keep, () -> send(request(path).GET(), "", json -> PvJson.obj(json, field)));
+	}
+
+	private static JsonObject value(CompletableFuture<JsonObject> future) {
+		return future.isCompletedExceptionally() ? new JsonObject() : future.join();
+	}
+
 	/** What the Profile Analysis compares a player with; the website's own assumption if it cannot be asked. */
 	public static CompletableFuture<PvAnalysis.Reference> reference() {
 		return cached("reference", () -> send(request("/profile-analysis-reference").GET(), "", json -> {
@@ -98,16 +123,21 @@ public final class PvApi {
 		}));
 	}
 
+	private static <T> CompletableFuture<T> cached(String key, java.util.function.Supplier<CompletableFuture<T>> load) {
+		return cached(key, KEEP_MS, load);
+	}
+
 	@SuppressWarnings("unchecked")
-	private static synchronized <T> CompletableFuture<T> cached(String key, java.util.function.Supplier<CompletableFuture<T>> load) {
+	private static synchronized <T> CompletableFuture<T> cached(String key, long keep,
+			java.util.function.Supplier<CompletableFuture<T>> load) {
 		long now = System.currentTimeMillis();
-		cache.values().removeIf(entry -> now - entry.at() > KEEP_MS);
+		cache.values().removeIf(entry -> now > entry.until());
 		Cached known = cache.get(key);
 		if (known != null && !known.value().isCompletedExceptionally()) {
 			return (CompletableFuture<T>) known.value();
 		}
 		CompletableFuture<T> value = load.get();
-		cache.put(key, new Cached(now, value));
+		cache.put(key, new Cached(now + keep, value));
 		return value;
 	}
 
