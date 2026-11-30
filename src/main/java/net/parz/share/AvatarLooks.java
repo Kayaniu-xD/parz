@@ -12,6 +12,7 @@ import net.parz.armor.ArmorConfig;
 import net.parz.armor.ArmorLook;
 import net.parz.badge.ModUsers;
 import net.parz.item.ItemLooks;
+import net.parz.license.License;
 
 /**
  * Which armor look to draw: for you, for another player and for the player models of profile viewers, which wear
@@ -23,6 +24,9 @@ public final class AvatarLooks {
 
 	/** The look of this player (or player model), or null if it looks normal. */
 	public static ArmorLook of(Avatar entity) {
+		if (!License.unlocked()) {
+			return null; // also what was fetched from others before a new key locked the mod
+		}
 		boolean real = entity instanceof Player;
 		if (real && entity == Minecraft.getInstance().player) {
 			ArmorLook own = ArmorConfig.look();
@@ -59,7 +63,7 @@ public final class AvatarLooks {
 	 * menu may show your own armor, so your choice counts there first.
 	 */
 	public static SharedLooks.Piece pieceFor(String uuid, boolean otherPlayer) {
-		if (uuid == null) {
+		if (uuid == null || !License.unlocked()) {
 			return null;
 		}
 		if (!otherPlayer) {

@@ -9,7 +9,13 @@ normal game would not send, and it only reads information that the game has alre
 
 Parz is locked until you enter its key: open `/pz` and paste it, or type `/pz key <key>`. You do this once per
 Minecraft instance; the key is saved in `config/parz-key.txt`. While Parz is locked every feature is off, nothing is
-sent to the registry or to SkyPrizm, and only `/pz key`, `/pz help` and `/pz update` work.
+sent to the registry or to SkyPrizm (Parz only asks which key is current), and only `/pz key`, `/pz help` and
+`/pz update` work.
+
+Only one key works at a time. To replace it, run `new-key.bat` in this folder (or `gradlew newKey` and then
+`gradlew build`): it makes a new key, tells the registry and releases a new version. Every Parz asks the registry at the
+start and every 5 minutes, so the old key stops working for everybody and the new one has to be entered. The new key is
+shown and saved in `parz-key.txt` in your user folder, never in the repository.
 
 ## Requirements
 

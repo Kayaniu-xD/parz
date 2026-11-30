@@ -43,6 +43,7 @@ public class ParzClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ParzConfig.load();
 		License.load();
+		License.watch();
 		HypixelResources.load();
 		DashboardData.load();
 		DashboardData.ensureAccount(Minecraft.getInstance().getUser().getName());
@@ -185,7 +186,7 @@ public class ParzClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(Debug.tick("main tick", client -> {
 			ModUpdater.tick(client);
-			remindLocked(client);
+			lockNotices(client);
 			net.parz.misc.WindowTitle.tick(client);
 			if (screenToOpen != null) {
 				Screen screen = screenToOpen.get();
@@ -217,25 +218,37 @@ public class ParzClient implements ClientModInitializer {
 		};
 	}
 
-	/** /pz key <key> */
+	/** /pz key <key>: the answer comes after the registry was asked for the current key. */
 	private static int enterKey(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, String key) {
-		if (!License.unlock(key)) {
-			source.sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] This key is not right.")
-					.withStyle(net.minecraft.ChatFormatting.RED));
-			return 0;
-		}
-		source.sendFeedback(net.parz.gui.LockScreen.unlockedMessage());
+		License.enter(key).thenAccept(right -> Minecraft.getInstance().execute(() -> source.sendFeedback(right
+				? net.parz.gui.LockScreen.unlockedMessage()
+				: net.minecraft.network.chat.Component.literal("[Parz] This key is not right.")
+						.withStyle(net.minecraft.ChatFormatting.RED))));
 		return 1;
 	}
 
 	private static int ticksLocked = 0;
 
-	/** Says once, a few seconds after joining a world, that the mod waits for its key. */
-	private static void remindLocked(Minecraft client) {
-		if (License.unlocked() || client.player == null || ticksLocked > 100 || ++ticksLocked != 100) {
+	/**
+	 * Tells in the chat that the mod waits for its key: at once when a new key locks it (its open menus then close),
+	 * and otherwise once, a few seconds after joining a world.
+	 */
+	private static void lockNotices(Minecraft client) {
+		if (client.player == null) {
 			return;
 		}
-		client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal("[Parz] Parz is locked. ")
+		boolean replaced = License.takeReplaced();
+		if (replaced) {
+			ticksLocked = 101;
+			Screen open = client.gui.screen();
+			if (open != null && open.getClass().getName().startsWith("net.parz.") && !(open instanceof net.parz.gui.LockScreen)) {
+				client.gui.setScreen(new net.parz.gui.LockScreen());
+			}
+		} else if (License.unlocked() || ticksLocked > 100 || ++ticksLocked != 100) {
+			return;
+		}
+		client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(replaced || License.outdated()
+						? "[Parz] The key was changed: Parz is locked until you enter the new one. " : "[Parz] Parz is locked. ")
 				.withStyle(net.minecraft.ChatFormatting.YELLOW)
 				.append(net.minecraft.network.chat.Component.literal("[Click to enter your key]").withStyle(style -> style
 						.withColor(net.minecraft.ChatFormatting.GREEN)

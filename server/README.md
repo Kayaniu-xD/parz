@@ -24,3 +24,9 @@ public and has no login, so anybody who knows the address can read it and send e
 The Minecraft name and UUID of accounts that run Parz, with their chosen name format and current armor look, for 7
 minutes after their last report, and the item and armor looks described above for 30 days. No IP address, no server
 name, no chat. `GET /users` lists the names that are online right now.
+
+## The key of the mod
+
+`GET /key` tells every Parz which key unlocks it right now: a number and the SHA-256 fingerprint of the key, never
+the key itself. `gradlew newKey` (or `new-key.bat` in the folder above) makes a new key, writes both values into
+`wrangler.toml` and deploys the registry; the old key then stops working for everybody.

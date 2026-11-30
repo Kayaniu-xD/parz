@@ -16,6 +16,7 @@ public class LockScreen extends Screen {
 
 	private EditBox key;
 	private boolean wrong = false;
+	private boolean checking = false;
 	private int left;
 	private int top;
 
@@ -40,16 +41,27 @@ public class LockScreen extends Screen {
 		setFocused(key);
 	}
 
+	/** The registry is asked for the current key first, so the answer takes a moment. */
 	private void submit() {
-		if (!License.unlock(key.getValue())) {
-			wrong = true;
+		if (checking) {
 			return;
 		}
+		checking = true;
+		wrong = false;
 		Minecraft client = Minecraft.getInstance();
-		if (client.player != null) {
-			client.player.sendSystemMessage(unlockedMessage());
-		}
-		client.gui.setScreen(new ParzConfigScreen());
+		License.enter(key.getValue()).thenAccept(right -> client.execute(() -> {
+			checking = false;
+			wrong = !right;
+			if (!right) {
+				return;
+			}
+			if (client.player != null) {
+				client.player.sendSystemMessage(unlockedMessage());
+			}
+			if (client.gui.screen() == this) {
+				client.gui.setScreen(new ParzConfigScreen());
+			}
+		}));
 	}
 
 	/** What the chat says after the right key. */
@@ -64,9 +76,11 @@ public class LockScreen extends Screen {
 		graphics.fill(left, top, left + WIDTH, top + HEIGHT, 0xF0202127);
 		graphics.outline(left, top, WIDTH, HEIGHT, 0xFF4A4B55);
 		graphics.centeredText(font, "Parz is locked", left + WIDTH / 2, top + 10, 0xFFFFD24A);
-		graphics.centeredText(font, "Enter your key to unlock all features.", left + WIDTH / 2, top + 26, 0xFFE0E0E0);
-		graphics.centeredText(font, wrong ? "This key is not right." : "Paste with Ctrl+V. It is saved after you unlock.",
-				left + WIDTH / 2, top + 70, wrong ? 0xFFFF5555 : 0xFF9A9A9A);
+		graphics.centeredText(font, License.outdated() ? "The key was changed: enter the new one."
+				: "Enter your key to unlock all features.", left + WIDTH / 2, top + 26, 0xFFE0E0E0);
+		graphics.centeredText(font, checking ? "Checking ..." : wrong ? "This key is not right."
+				: "Paste with Ctrl+V. It is saved after you unlock.", left + WIDTH / 2, top + 70,
+				wrong && !checking ? 0xFFFF5555 : 0xFF9A9A9A);
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
 	}
 

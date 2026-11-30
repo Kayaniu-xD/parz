@@ -8,6 +8,8 @@
 //                      pieces (by the ID of the item), kept 30 days; without any entry the player's looks are deleted
 //   GET  /looks       -> {"players": [{"uuid", "name", "v", "t"}]}   whose looks there are, v changes with them
 //   GET  /looks/<uuid> -> {"items": {...}, "armor": {...}}
+//   GET  /key         -> {"number": 1, "fingerprint": "<SHA-256>"}   which key unlocks the mod right now; both values
+//                      are set in wrangler.toml by "gradlew newKey"
 //
 // The mod registers itself every 3 minutes while you are in a world (and at once when you change your name
 // format or armor) and reads the list every minute. The Worker keeps the list in memory for 30 seconds, so it does
@@ -172,6 +174,13 @@ const json = (body) => new Response(body, {
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
+
+		// never cached: an old key has to stop working as soon as a new one is announced
+		if (url.pathname === "/key" && request.method === "GET") {
+			return new Response(JSON.stringify({ number: Number(env.KEY_NUMBER), fingerprint: env.KEY_FINGERPRINT }), {
+				headers: { "content-type": "application/json", "cache-control": "no-store" }
+			});
+		}
 
 		if (url.pathname === "/looks" && request.method === "POST") {
 			return saveLooks(request, env);

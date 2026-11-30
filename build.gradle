@@ -225,7 +225,8 @@ if (!mcVariant) {
 						logger.warn('GitHub upload skipped: git user.email in this repository is not the GitHub noreply address')
 						return
 					}
-					def paths = ['src', 'server', 'README.md', 'build.gradle', 'settings.gradle', 'gradle.properties', '.gitignore'].findAll { file(it).exists() }
+					def paths = ['src', 'server', 'README.md', 'build.gradle', 'settings.gradle', 'gradle.properties', '.gitignore',
+								 'new-key.bat'].findAll { file(it).exists() }
 					run(['git', 'add', '--'] + paths)
 					if (run(['git', 'diff', '--cached', '--quiet'])[0] != 0) {
 						def commit = run(['git', 'commit', '-m', "Release ${tag}".toString()])
@@ -374,6 +375,64 @@ if (!mcVariant) {
 			} catch (Exception e) {
 				logger.warn("Registry deploy failed: ${e.message}")
 			}
+		}
+	}
+
+	// ---- a new key for the mod ---------------------------------------------------------------
+	// gradlew newKey: makes a new key and announces it on the registry, so the old one stops working for everybody.
+	// Run "gradlew build" afterwards (new-key.bat does both). The key itself is only shown and saved in your user
+	// folder (parz-key.txt): it never goes into the repository. -PnoDeploy and -PkeyFile=<file> are for testing.
+	tasks.register('newKey') {
+		group = 'parz'
+		description = 'Makes a new key for Parz; the old one stops working for everybody.'
+		doLast {
+			def license = file('src/main/java/net/parz/license/License.java')
+			def registry = file('server/wrangler.toml')
+			def source = license.getText('UTF-8')
+			def settings = registry.getText('UTF-8')
+			def numberLine = /(?m)^KEY_NUMBER = "(\d+)"/
+			def fingerprintLine = /(?m)^KEY_FINGERPRINT = "[0-9a-f]*"/
+			def found = settings =~ numberLine
+			if (!found.find() || !(settings =~ fingerprintLine).find() || !(source =~ /int NUMBER = \d+;/).find()
+					|| !(source =~ /FINGERPRINT = "[0-9a-f]{64}";/).find()) {
+				throw new GradleException('No new key: the lines of the key were not found in License.java and wrangler.toml')
+			}
+			def number = found.group(1).toInteger() + 1
+
+			// letters and digits that can't be mixed up (no I, O, 0, 1): 20 of 32 = 100 bits
+			def alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+			def random = new java.security.SecureRandom()
+			def key = 'PARZ-' + (1..4).collect { (1..5).collect { alphabet[random.nextInt(alphabet.length())] }.join('') }.join('-')
+			def fingerprint = java.security.MessageDigest.getInstance('SHA-256')
+					.digest(('parz-key-v1:' + key.replace('-', '')).getBytes('UTF-8')).encodeHex().toString()
+
+			// first the registry: without it the old key would go on working
+			registry.setText(settings.replaceFirst(numberLine, "KEY_NUMBER = \"${number}\"")
+					.replaceFirst(fingerprintLine, "KEY_FINGERPRINT = \"${fingerprint}\""), 'UTF-8')
+			if (!project.hasProperty('noDeploy')) {
+				def windows = System.getProperty('os.name').toLowerCase().contains('win')
+				def command = windows ? ['cmd', '/c', 'npx', '--yes', 'wrangler', 'deploy'] : ['npx', '--yes', 'wrangler', 'deploy']
+				def result = -1
+				def out = ''
+				try {
+					def process = new ProcessBuilder(command).directory(file('server')).redirectErrorStream(true).start()
+					out = process.inputStream.getText('UTF-8')
+					result = process.waitFor()
+				} catch (Exception e) {
+					out = String.valueOf(e.message)
+				}
+				if (result != 0) {
+					registry.setText(settings, 'UTF-8')
+					throw new GradleException('No new key: the registry could not be updated (log in once with "npx wrangler login").\n'
+							+ out.readLines().takeRight(8).join('\n'))
+				}
+			}
+			license.setText(source.replaceFirst(/int NUMBER = \d+;/, "int NUMBER = ${number};")
+					.replaceFirst(/FINGERPRINT = "[0-9a-f]{64}";/, "FINGERPRINT = \"${fingerprint}\";"), 'UTF-8')
+			def keep = new File((project.findProperty('keyFile') ?: "${System.getProperty('user.home')}/parz-key.txt").toString())
+			keep.setText(key + System.lineSeparator(), 'UTF-8')
+			logger.lifecycle("\nNew key (number ${number}): ${key}\nSaved in ${keep}\n"
+					+ 'The old key stops working. Now run: gradlew build\n')
 		}
 	}
 
