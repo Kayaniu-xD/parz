@@ -73,10 +73,10 @@ public final class PvScreen extends Screen {
 	private static final int CELL = 18;
 	private static final int MAX_FOUND = 270;
 	/** The part of the game window the menu takes, in width and in height. */
-	private static final double SHARE = 0.7;
+	private static final double SHARE = 0.6;
 	/** The smallest and largest size of the menu, in its own units. */
-	private static final int MIN_W = 400;
-	private static final int MIN_H = 232;
+	private static final int MIN_W = 384;
+	private static final int MIN_H = 216;
 	private static final int MAX_W = 640;
 	private static final int MAX_H = 390;
 
@@ -162,7 +162,8 @@ public final class PvScreen extends Screen {
 		// are. A very small window leaves less room around the menu, so that everything still fits into it
 		var window = Minecraft.getInstance().getWindow();
 		double gui = window.getGuiScale();
-		int fits = (int) Math.floor(SHARE * Math.min(window.getWidth() / (double) MIN_W, window.getHeight() / (double) MIN_H));
+		// (a window that misses the next size by little, like a maximised one with its title bar, still gets it)
+		int fits = (int) Math.floor(SHARE * Math.min(window.getWidth() / (double) MIN_W, window.getHeight() / (double) MIN_H) + 0.2);
 		int pixels = Math.max(fits, (int) Math.min(2, gui));
 		zoom = (float) (pixels / gui);
 		int wide = (int) (this.width / zoom);
@@ -375,7 +376,7 @@ public final class PvScreen extends Screen {
 			int x = px + 8 + i % TABS_PER_ROW * width;
 			int y = py + 30 + i / TABS_PER_ROW * 17;
 			g.fill(x, y, x + width - 2, y + 15, i == tab ? 0xFF6A7088 : inside(x, y, width - 2, 15) ? HOVER : BOX);
-			g.centeredText(font, fit(TABS[i], width - 3), x + (width - 2) / 2, y + 4, TEXT);
+			g.centeredText(font, fit(TABS[i], width - 2), x + (width - 2) / 2, y + 4, TEXT);
 			if (i == tab) {
 				g.fill(x + 6, y + 13, x + width - 8, y + 14, TEXT);
 			}
@@ -440,15 +441,16 @@ public final class PvScreen extends Screen {
 		int boxW = (width - 4) / 2;
 		for (int i = 0; i < stats.size(); i++) {
 			int bx = x + (i % 2) * (boxW + 4);
-			int by = y + (i / 2) * 27;
-			g.fill(bx, by, bx + boxW, by + 25, BOX);
+			int by = y + (i / 2) * 26;
+			g.fill(bx, by, bx + boxW, by + 24, BOX);
 			g.text(font, stats.get(i)[0], bx + 4, by + 3, DIM, false);
-			g.text(font, fit(stats.get(i)[1], boxW - 8), bx + 4, by + 14, i == 1 ? GOLD : TEXT, false);
-			if (stats.get(i)[2] != null && hovered(bx, by, boxW, 25)) {
+			g.text(font, fit(stats.get(i)[1], boxW - 8), bx + 4, by + 13, i == 1 ? GOLD : TEXT, false);
+			if (stats.get(i)[2] != null && hovered(bx, by, boxW, 24)) {
 				tooltip = List.of(Component.literal(stats.get(i)[2]));
 			}
 		}
-		int line = y + (stats.size() + 1) / 2 * 27 + 2;
+		// with one line below them the boxes fit into the smallest size of the menu without scrolling
+		int line = y + (stats.size() + 1) / 2 * 26 + 2;
 		if (details != null) {
 			for (String social : details.socials()) {
 				g.text(font, fit(social, width), x, line, DIM, false);
