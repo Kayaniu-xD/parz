@@ -10,8 +10,8 @@
 //   GET  /looks/<uuid> -> {"items": {...}, "armor": {...}}
 //   GET  /key         -> {"number": 1, "fingerprint": "<SHA-256>"}   which key unlocks the mod right now: the newer one
 //                      of wrangler.toml (written by "gradlew newKey") and of the storage (written by POST /key)
-//   POST /key         {"fingerprint", "nonce"}   a new key, made in the game with /pz newkey; only for the Minecraft
-//                      account ADMIN_NAME, which Mojang has to confirm
+//   POST /key         a new key, made in the game with /pz newkey; only for the Minecraft account ADMIN_NAME, proven
+//                      by what Mojang has signed for that account (see makeKey)
 //
 // The mod registers itself every 3 minutes while you are in a world (and at once when you change your name
 // format or armor) and reads the list every minute. The Worker keeps the list in memory for 30 seconds, so it does
@@ -182,60 +182,122 @@ async function currentKey(env) {
 	return made && made.number > set.number ? made : set;
 }
 
-async function sha1(text) {
-	const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
-	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+// The public keys Mojang signs with (https://api.minecraftservices.com/publickeys, read on 2026-11-30). Mojang
+// refuses requests from Cloudflare, so the Worker never asks Mojang anything: it only checks signatures. If Mojang
+// changes these keys, /pz newkey says that a signature is not valid: load the lists again then.
+// playerCertificateKeys: they sign the key every account gets for chat messages
+const MOJANG_PLAYER_KEYS = [
+	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAylB4B6m5lz7jwrcFz6Fd/fnfUhcvlxsTSn5kIK/2aGG1C3kMy4VjhwlxF6BFUSnfxhNswPjh3ZitkBxEAFY25uzkJFRwHwVA9mdwjashXILtR6OqdLXXFVyUPIURLOSWqGNBtb08EN5fMnG8iFLgEJIBMxs9BvF3s3/FhuHyPKiVTZmXY0WY4ZyYqvoKR+XjaTRPPvBsDa4WI2u1zxXMeHlodT3lnCzVvyOYBLXL6CJgByuOxccJ8hnXfF9yY4F0aeL080Jz/3+EBNG8RO4ByhtBf4Ny8NQ6stWsjfeUIvH7bU/4zCYcYOq4WrInXHqS8qruDmIl7P5XXGcabuzQstPf/h2CRAUpP/PlHXcMlvewjmGU6MfDK+lifScNYwjPxRo4nKTGFZf/0aqHCh/EAsQyLKrOIYRE0lDG3bzBh8ogIMLAugsAfBb6M3mqCqKaTMAf/VAjh5FFJnjS+7bE+bZEV0qwax1CEoPPJL1fIQjOS8zj086gjpGRCtSy9+bTPTfTR/SJ+VUB5G2IeCItkNHpJX2ygojFZ9n5Fnj7R9ZnOM+L8nyIjPu3aePvtcrXlyLhH/hvOfIOjPxOlqW+O5QwSFP4OEcyLAUgDdUgyW36Z5mB285uKW/ighzZsOTevVUG2QwDItObIV6i8RCxFbN2oDHyPaO5j1tTaBNyVt8CAwEAAQ==",
+	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAt4t9NPuu7cktclnaH7eZj0omkLcJHeLz5MKsyJEntHZ0INtuBjSSul3Pp3pBeJN8k3ADdcdBLUN90bcAi7WsQqTx3Ft363q3W7TbM8j2iTEdp/0uVspoRt/DP1tkaWFs/w2WwUv9jbVoBUzfUc4pSTIxRwdjmqjZQfvjwKNDbOx3IhP2H0WXodbISejPi1wBZqNW4m1rnZAXp/EpUguxA8mobCa4vUCBkyFDyXdl69/wUSJHyCPmgcMJ364OlAhIqtwVPShBZObvrK/f0BYk6ShJD3N7TFDatSYsIIdcTKRknaIm91s+EsMrdB9U4Yw+ZJ/pyCB4S3vk8zfDCnb0DWIxYH3/EMzaxl77djmTmMzi/JDITup5z3jfWtRZmrAhU2/+W5IO5hEpo3/bCS9PXIY5xb41Lmp2ZO8dXKtyD66Chchy0W129n8vPl2GIruOdrxsjZAHnneyAb9jm0uaGaphwnEnuecX/qgHY6ZMtayvLLsPst8PO6R1vufMy8WqjK+j7LnC1krL7CPDg0NEhyQTmw5l+NCNjSlvB1juM9V4PARg0bYCOkGXm7ydRCjSSH8CJXZpwnd5cBB5WKAX3KPzutRgMi/LFwNSMZzFuUyXaYOZPpD259yqph1LmGqegEdDriACVU+dVEONFMm8eIuBofe7ljmsAFKW9BINwK0CAwEAAQ=="
+];
+// profilePropertyKeys: they sign the profile of an account (its ID and name, with the skin)
+const MOJANG_PROFILE_KEYS = [
+	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAylB4B6m5lz7jwrcFz6Fd/fnfUhcvlxsTSn5kIK/2aGG1C3kMy4VjhwlxF6BFUSnfxhNswPjh3ZitkBxEAFY25uzkJFRwHwVA9mdwjashXILtR6OqdLXXFVyUPIURLOSWqGNBtb08EN5fMnG8iFLgEJIBMxs9BvF3s3/FhuHyPKiVTZmXY0WY4ZyYqvoKR+XjaTRPPvBsDa4WI2u1zxXMeHlodT3lnCzVvyOYBLXL6CJgByuOxccJ8hnXfF9yY4F0aeL080Jz/3+EBNG8RO4ByhtBf4Ny8NQ6stWsjfeUIvH7bU/4zCYcYOq4WrInXHqS8qruDmIl7P5XXGcabuzQstPf/h2CRAUpP/PlHXcMlvewjmGU6MfDK+lifScNYwjPxRo4nKTGFZf/0aqHCh/EAsQyLKrOIYRE0lDG3bzBh8ogIMLAugsAfBb6M3mqCqKaTMAf/VAjh5FFJnjS+7bE+bZEV0qwax1CEoPPJL1fIQjOS8zj086gjpGRCtSy9+bTPTfTR/SJ+VUB5G2IeCItkNHpJX2ygojFZ9n5Fnj7R9ZnOM+L8nyIjPu3aePvtcrXlyLhH/hvOfIOjPxOlqW+O5QwSFP4OEcyLAUgDdUgyW36Z5mB285uKW/ighzZsOTevVUG2QwDItObIV6i8RCxFbN2oDHyPaO5j1tTaBNyVt8CAwEAAQ==",
+	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAra4Y2wu3rWEW7cDTDRRd4IvUD140Y12SaG3k4V3UwT/pDnnX5itOcYiZA0qf4VCpJDp2PifOL+Pr/ph/G9/6ZoIxkBeGENo+S7i9BqizJy9cmZocpyx+RkZaw9+frCGNLuYLrxziNWiXFACJSg2mHACR7+6NkGN8d/16/3PxMnvGSyLT7JKGUgqj1Q3oW7k+NLXR9sw6oRELOcnUvZVa2bcglv8vlcyPqqnBhydLfHI85Z5WnIYZviZ3Bb4dv5Fme726BGOtEY7kz40RfiwjT3xYKYKPJUS3/crPX6eugmWyrWdddKaePrW88bp17Z5NIStlJ5KJJk4coha8O+P7onDqmbHwLqPTeR51njkgZ+DJWT6fz8ku9OWQn6I/FxqN14iYIghDJijmKvEwsI7FJ5X2ttPXEvBYLmpj2j0lQQcUIqH7hkiZ+mCW0GYawJgbAeNAraM9sP+76MyAGITtAsXv1IQmah+7OeDJOToG2Kb1Dl0Va+HiP9MPpcnO7kbn6dqAyhNvRNmHnsUOiEcLhW9Rk7xz87IBV/cGKbUDgxu8cYY0P512DWt5+Jmr8W10FDFdLmkJt1taWxNxApM2CiFPCimk02koyLZDW9nqpWNw6qS/TOYPdz438qEuamtYUJ+u6WhBjK8xAJEAt5k3gDKX+nlTiG3N6se09D62fS8CAwEAAQ=="
+];
+
+// a request must be this fresh (the clock of the computer may be a little off)
+const REQUEST_MS = 5 * 60_000;
+// and the signed profile at most this old
+const PROFILE_MS = 24 * 60 * 60_000;
+
+const encode = (text) => new TextEncoder().encode(text);
+const decode = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+
+// True if one of these RSA keys made the signature over the data.
+async function signedBy(keys, hash, data, signature) {
+	for (const key of keys) {
+		const imported = await crypto.subtle.importKey("spki", decode(key), { name: "RSASSA-PKCS1-v1_5", hash }, false, ["verify"]);
+		if (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", imported, signature, data)) {
+			return true;
+		}
+	}
+	return false;
 }
 
-// Anybody can send this request, and a name in it would prove nothing. What counts is Mojang: before the game sends
-// the request, it "joins" at Mojang with a server ID made from the two values, which needs the login of the account
-// (the same step as joining any online server). Here Mojang is asked whether the account ADMIN_NAME did exactly that.
+// What Mojang signs for the chat key of an account: the account's ID, when the key expires and the key itself.
+function certificate(uuid, expiresAt, publicKey) {
+	const data = new Uint8Array(24 + publicKey.length);
+	const view = new DataView(data.buffer);
+	view.setBigUint64(0, BigInt("0x" + uuid.slice(0, 16)));
+	view.setBigUint64(8, BigInt("0x" + uuid.slice(16)));
+	view.setBigUint64(16, BigInt(expiresAt));
+	data.set(publicKey, 24);
+	return data;
+}
+
+// Anybody can send this request, and a name in it would prove nothing. Three signatures do:
+//  1. Mojang signed that a certain public key belongs to the account with this ID,
+//  2. Mojang signed that the account with this ID is called ADMIN_NAME,
+//  3. the request itself (the new fingerprint and the time) is signed with the private key that belongs to 1, which
+//     only the game that is logged in to the account has.
 async function makeKey(request, env) {
 	let body;
 	try {
-		body = await request.json();
+		const text = await request.text();
+		body = text.length > 32 * 1024 ? null : JSON.parse(text);
 	} catch (e) {
-		return answerKey(400, { error: "bad request" });
+		body = null;
 	}
-	const fingerprint = String((body && body.fingerprint) || "");
-	const nonce = String((body && body.nonce) || "");
 	const admin = String(env.ADMIN_NAME || "");
-	if (!/^[0-9a-f]{64}$/.test(fingerprint) || !/^[0-9a-f]{32}$/.test(nonce) || !admin) {
+	if (!isObject(body) || !admin) {
 		return answerKey(400, { error: "bad request" });
 	}
-	const serverId = await sha1(`parz-newkey:${fingerprint}:${nonce}`);
-	let mojang;
+	if (body.signature === undefined) {
+		return answerKey(400, { error: "This Parz is too old to make a key: use /pz update." });
+	}
+	const { fingerprint, nonce, time, uuid, expiresAt } = body;
+	const base64 = (value) => typeof value === "string" && value.length > 0 && value.length <= 12000
+		&& /^[A-Za-z0-9+\/]+={0,2}$/.test(value);
+	if (typeof fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(fingerprint) || typeof nonce !== "string"
+		|| !/^[0-9a-f]{32}$/.test(nonce) || typeof uuid !== "string" || !/^[0-9a-f]{32}$/.test(uuid)
+		|| !Number.isSafeInteger(time) || !Number.isSafeInteger(expiresAt) || expiresAt < 0 || !isObject(body.textures)
+		|| ![body.publicKey, body.keySignature, body.signature, body.textures.value, body.textures.signature].every(base64)) {
+		return answerKey(400, { error: "bad request" });
+	}
+	if (Math.abs(Date.now() - time) > REQUEST_MS) {
+		return answerKey(403, { error: "The clock of your computer is wrong: set it and try again." });
+	}
+	if (expiresAt < Date.now()) {
+		return answerKey(403, { error: "Your login at Mojang has expired. Restart Minecraft and try again." });
+	}
+	let profile;
 	try {
-		mojang = await fetch("https://sessionserver.mojang.com/session/minecraft/hasJoined?username="
-			+ `${encodeURIComponent(admin)}&serverId=${serverId}`, { headers: { "user-agent": "ParzRegistry" } });
+		const publicKey = decode(body.publicKey);
+		if (!await signedBy(MOJANG_PLAYER_KEYS, "SHA-1", certificate(uuid, expiresAt, publicKey), decode(body.keySignature))) {
+			return answerKey(403, { error: "Mojang's signature on your login key is not valid." });
+		}
+		if (!await signedBy(MOJANG_PROFILE_KEYS, "SHA-1", encode(body.textures.value), decode(body.textures.signature))) {
+			return answerKey(403, { error: "Mojang's signature on your profile is not valid." });
+		}
+		profile = JSON.parse(atob(body.textures.value));
+		const message = encode(`parz-newkey\n${fingerprint}\n${nonce}\n${time}`);
+		if (!await signedBy([body.publicKey], "SHA-256", message, decode(body.signature))) {
+			return answerKey(403, { error: "The request is not signed by your account." });
+		}
 	} catch (e) {
-		return answerKey(502, { error: "Mojang can't be reached by the registry. Try again." });
+		return answerKey(400, { error: "bad request" });
 	}
-	if (mojang.status === 204) {
-		return answerKey(403, { error: `Mojang does not confirm that you are ${admin}.` });
+	if (!isObject(profile) || profile.profileId !== uuid || String(profile.profileName).toLowerCase() !== admin.toLowerCase()) {
+		return answerKey(403, { error: `Only the account ${admin} can make a new key.` });
 	}
-	if (mojang.status !== 200) {
-		return answerKey(502, { error: `Mojang answered the registry's check with ${mojang.status}. Try again.` });
-	}
-	let profile = null;
-	try {
-		profile = await mojang.json();
-	} catch (e) {
-		// handled below
-	}
-	if (!profile || typeof profile.id !== "string" || String(profile.name).toLowerCase() !== admin.toLowerCase()) {
-		return answerKey(403, { error: `Mojang does not confirm that you are ${admin}.` });
+	if (!(Math.abs(Date.now() - profile.timestamp) <= PROFILE_MS)) {
+		return answerKey(403, { error: "Your profile from Mojang is too old. Try again." });
 	}
 	// the account that did this first stays the only one, also if its name belongs to somebody else one day
 	const owner = await env.USERS.get("key:owner");
-	if (owner && owner !== profile.id) {
+	if (owner && owner !== uuid) {
 		return answerKey(403, { error: "This is not the account that owns the key." });
 	}
-	if (!owner) {
-		await env.USERS.put("key:owner", profile.id);
+	const current = await currentKey(env);
+	if (current.at && time <= current.at) {
+		return answerKey(409, { error: "A newer key was made already." });
 	}
-	const number = Math.max(Math.floor(Date.now() / 1000), (await currentKey(env)).number + 1);
-	await env.USERS.put("key:current", JSON.stringify({ number, fingerprint }));
+	if (!owner) {
+		await env.USERS.put("key:owner", uuid);
+	}
+	const number = Math.max(Math.floor(Date.now() / 1000), current.number + 1);
+	await env.USERS.put("key:current", JSON.stringify({ number, fingerprint, at: time }));
 	return answerKey(200, { number, fingerprint });
 }
 
@@ -248,7 +310,8 @@ export default {
 		const url = new URL(request.url);
 
 		if (url.pathname === "/key" && request.method === "GET") {
-			return answerKey(200, await currentKey(env));
+			const { number, fingerprint } = await currentKey(env);
+			return answerKey(200, { number, fingerprint });
 		}
 		if (url.pathname === "/key" && request.method === "POST") {
 			return makeKey(request, env);

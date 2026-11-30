@@ -31,6 +31,8 @@ name, no chat. `GET /users` lists the names that are online right now.
 the key itself. `gradlew newKey` (or `new-key.bat` in the folder above) makes a new key, writes both values into
 `wrangler.toml` and deploys the registry; the old key then stops working for everybody.
 
-`POST /key` is how `/pz newkey` makes one in the game. It is only taken if Mojang confirms that the account named in
-`ADMIN_NAME` (wrangler.toml) is logged in on the computer that sends it; the first account that does this is
+`POST /key` is how `/pz newkey` makes one in the game. It is only taken with what Mojang has signed for the account
+named in `ADMIN_NAME` (wrangler.toml): the account's chat key and its profile (ID and name), and the request itself
+signed with that chat key, which only the logged-in game has. The Worker only checks these signatures with Mojang's
+public keys (in `worker.js`), because Mojang refuses requests from Cloudflare. The first account that makes a key is
 remembered (`key:owner` in the storage) and stays the only one. After a change of the account, delete that entry.
