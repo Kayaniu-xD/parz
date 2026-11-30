@@ -142,6 +142,19 @@ public class ParzClient implements ClientModInitializer {
 							.then(ClientCommands.argument("color", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(context -> {
 								return armorColor(context.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(context, "color"));
 							})))
+					.then(ClientCommands.literal("pv")
+							.executes(context -> openProfile(context.getSource(), net.minecraft.client.Minecraft.getInstance().getUser().getName()))
+							.then(ClientCommands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+									.suggests((context, builder) -> {
+										String typed = builder.getRemainingLowerCase();
+										context.getSource().getOnlinePlayerNames().stream()
+												.filter(name -> net.parz.pv.PvScreen.NAME.matcher(name).matches()
+														&& name.toLowerCase(java.util.Locale.ROOT).startsWith(typed))
+												.forEach(builder::suggest);
+										return builder.buildFuture();
+									})
+									.executes(context -> openProfile(context.getSource(),
+											com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name")))))
 					.then(ClientCommands.literal("help").executes(context -> {
 							sendHelp(context.getSource());
 							return 1;
@@ -185,9 +198,21 @@ public class ParzClient implements ClientModInitializer {
 			{"pz fishing", "Shows the fishing loot memory as a test (add jawbus, thunder or ragnarok)"},
 			{"pz customname", "Choose how your name looks to other Parz users (menu, or /pz customname json <json>)"},
 			{"pz custom", "Menu for single armor pieces (head and colors other Parz users see; /pz custom #RRGGBB for the worn ones, reset clears all) and your items (name, model, glint); other Parz users see both"},
+			{"pz pv", "Profile viewer with the data of skyprizm.com: yours, or /pz pv <name> for another player"},
 			{"pz update", "Installs the newest Parz version from GitHub"},
 			{"pz help", "Shows this list"}
 	};
+
+	/** /pz pv [name]: the SkyBlock profile of a player (yourself without a name). */
+	private static int openProfile(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, String name) {
+		if (!net.parz.pv.PvScreen.NAME.matcher(name).matches()) {
+			source.sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] \"" + name + "\" is not a Minecraft name.")
+					.withStyle(net.minecraft.ChatFormatting.RED));
+			return 0;
+		}
+		screenToOpen = () -> new net.parz.pv.PvScreen(name);
+		return 1;
+	}
 
 	/** /pz debug [on|off]: only for the developer account. */
 	private static int debugCommand(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, Boolean on) {

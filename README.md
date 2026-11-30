@@ -44,6 +44,7 @@ Parz updates itself from the GitHub releases.
 | `/pz fishing` | Shows the fishing loot memory as a test (`jawbus`, `thunder` or `ragnarok` to pick one) |
 | `/pz customname` | Menu to choose how your name looks to other Parz users (also `/pz customname json <text component>` and `/pz customname reset`) |
 | `/pz custom` | Menu with two tabs: **Armor** (head and colors per armor piece; also `/pz custom #RRGGBB` for the pieces you wear and `/pz custom reset` for all pieces) and **Item** (name, model and glint of your items); other Parz users see both |
+| `/pz pv` | Profile viewer: your SkyBlock profile, or `/pz pv <name>` for another player |
 | `/pz update` | Installs the newest version from GitHub |
 | `/pz help` | Lists all commands in the chat with a short description; click a command to run it |
 
@@ -79,6 +80,25 @@ snap to the grid, to the screen edges and to the screen center, and a cyan line 
 
 Dashboard data is saved in `config/parz-dashboard.json`. If you start the game with another Minecraft account, the
 data of the previous account is removed.
+
+### Profile viewer (`/pz pv`)
+A window with the main tabs of [SkyPrizm](https://skyprizm.com/), filled with the data of that website (used with the
+permission of its owner). `/pz pv` shows your own profile, `/pz pv <name>` the one of another player; the box at the
+top right looks up the next name. Click **Profile** under the name to switch between SkyBlock profiles.
+
+- **Overview**: player model (turn it with the mouse), rank, SkyBlock level, net worth, game stage, magical power,
+  Catacombs level, skill average, secrets, age of the profile and social links.
+- **Skills**: every skill with its level, XP and progress, and the skill average.
+- **Inventory**: inventory, armor, equipment, wardrobe, ender chest, backpacks, accessory bag, vault and bags, with the
+  items and tooltips as in the game, and a search over everything.
+- **Pets**: the active pet, the pet collection with missing pets, levels, held items and skins.
+- **Slayers**: level and XP of every slayer and the bosses killed per tier.
+- **Dungeons**: Catacombs and class levels, and for every floor and Master Mode floor the runs, best score and
+  personal best.
+
+A lookup sends the name of the player you asked for to skyprizm.com; nothing is sent unless you use the command. The
+other sections of the website are not in the viewer yet. Pet names, textures and levels come from the item repository of
+NotEnoughUpdates (MIT license).
 
 ### Custom pets menu (`/pets`)
 The vanilla `/pets` chest menu is shown as a book (it can be switched off in the settings):

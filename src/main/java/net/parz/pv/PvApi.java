@@ -1,0 +1,171 @@
+package net.parz.pv;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+import net.parz.Debug;
+import net.parz.ParzClient;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Function;
+import java.util.zip.GZIPInputStream;
+
+/**
+ * Asks <a href="https://skyprizm.com">SkyPrizm</a> for the SkyBlock data of a player (/pz pv), used with the permission
+ * of its owner. A request is only made when the player asks for somebody; answers are kept for a few minutes, as long
+ * as the website itself keeps them. config/parz-pv.txt can name another server (for tests).
+ */
+public final class PvApi {
+	private static final String BASE = "https://skyprizm.com/api";
+	private static final Path OVERRIDE = FabricLoader.getInstance().getConfigDir().resolve("parz-pv.txt");
+	private static final long KEEP_MS = 5 * 60_000L;
+	/** More than any answer needs. */
+	private static final int MAX_BYTES = 24 * 1024 * 1024;
+
+	/** A problem with a text for the player. */
+	public static final class Problem extends RuntimeException {
+		public Problem(String message) {
+			super(message);
+		}
+	}
+
+	private record Cached(long at, CompletableFuture<?> value) {
+	}
+
+	private static final Map<String, Cached> cache = new ConcurrentHashMap<>();
+	private static final ExecutorService reader = Executors.newFixedThreadPool(2, runnable -> {
+		Thread thread = new Thread(runnable, "parz-pv");
+		thread.setDaemon(true);
+		return thread;
+	});
+	private static HttpClient http;
+
+	private PvApi() {
+	}
+
+	/** The overview of a player; profileId null = the profile SkyPrizm shows first. */
+	public static CompletableFuture<PvSummary> summary(String name, String profileId) {
+		return cached("summary|" + name.toLowerCase(Locale.ROOT) + "|" + profileId, () -> {
+			JsonObject body = new JsonObject();
+			body.addProperty("ign", name);
+			if (profileId != null) {
+				body.addProperty("profileId", profileId);
+			}
+			body.addProperty("includeInventory", false);
+			HttpRequest.Builder request = request("/profile-summary")
+					.header("Content-Type", "application/json")
+					.POST(HttpRequest.BodyPublishers.ofString(body.toString()));
+			return send(request, name, PvSummary::parse);
+		});
+	}
+
+	/** Everything of one profile: items, pets, dungeon floors. */
+	public static CompletableFuture<PvDetails> details(String name, String profileId) {
+		return cached("details|" + name.toLowerCase(Locale.ROOT) + "|" + profileId, () -> {
+			String query = "/skyblock-profile?ign=" + encode(name) + (profileId == null ? "" : "&profileId=" + encode(profileId));
+			return send(request(query).GET(), name, json -> PvDetails.parse(json, profileId));
+		});
+	}
+
+	@SuppressWarnings("unchecked")
+	private static synchronized <T> CompletableFuture<T> cached(String key, java.util.function.Supplier<CompletableFuture<T>> load) {
+		long now = System.currentTimeMillis();
+		cache.values().removeIf(entry -> now - entry.at() > KEEP_MS);
+		Cached known = cache.get(key);
+		if (known != null && !known.value().isCompletedExceptionally()) {
+			return (CompletableFuture<T>) known.value();
+		}
+		CompletableFuture<T> value = load.get();
+		cache.put(key, new Cached(now, value));
+		return value;
+	}
+
+	private static String encode(String text) {
+		return URLEncoder.encode(text, StandardCharsets.UTF_8);
+	}
+
+	private static String base() {
+		try {
+			if (Files.exists(OVERRIDE)) {
+				String text = Files.readString(OVERRIDE, StandardCharsets.UTF_8).trim();
+				if (!text.isEmpty()) {
+					return text.replaceAll("/+$", "");
+				}
+			}
+		} catch (Exception ignored) {
+			// the built-in address is used
+		}
+		return BASE;
+	}
+
+	private static HttpRequest.Builder request(String path) {
+		String version = FabricLoader.getInstance().getModContainer("parz")
+				.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
+		return HttpRequest.newBuilder(URI.create(base() + path))
+				.timeout(Duration.ofSeconds(40))
+				.header("User-Agent", "ParzMod/" + version)
+				.header("Accept", "application/json")
+				.header("Accept-Encoding", "gzip")
+				// SkyPrizm asks for this on lookups a person started, which every /pz pv is
+				.header("X-SkyPrizm-Profile-Lookup", "user-initiated");
+	}
+
+	private static synchronized HttpClient client() {
+		if (http == null) {
+			http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build();
+		}
+		return http;
+	}
+
+	private static <T> CompletableFuture<T> send(HttpRequest.Builder request, String name, Function<JsonObject, T> parse) {
+		return client().sendAsync(request.build(), HttpResponse.BodyHandlers.ofInputStream()).handleAsync((response, error) -> {
+			if (error != null) {
+				Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+				throw new Problem(cause instanceof HttpTimeoutException ? "SkyPrizm did not answer in time. Try again."
+						: "SkyPrizm can't be reached. Check your connection and try again.");
+			}
+			int status = response.statusCode();
+			try (InputStream body = response.body()) {
+				if (status == 404) {
+					throw new Problem("No SkyBlock profile found for \"" + name + "\".");
+				}
+				if (status == 429) {
+					throw new Problem("Too many lookups. Wait a minute and try again.");
+				}
+				if (status != 200) {
+					throw new Problem("SkyPrizm answered with an error (" + status + "). Try again later.");
+				}
+				byte[] bytes = body.readNBytes(MAX_BYTES);
+				InputStream text = new ByteArrayInputStream(bytes);
+				if (response.headers().firstValue("Content-Encoding").orElse("").equalsIgnoreCase("gzip")) {
+					text = new ByteArrayInputStream(new GZIPInputStream(text).readNBytes(MAX_BYTES));
+				}
+				return parse.apply(JsonParser.parseString(new String(text.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject());
+			} catch (Problem e) {
+				throw e;
+			} catch (Exception e) {
+				ParzClient.LOGGER.warn("Could not read the answer of SkyPrizm", e);
+				Debug.error("profile viewer", e);
+				throw new Problem("The answer of SkyPrizm could not be read. A newer Parz may be needed.");
+			}
+		}, reader);
+	}
+}
