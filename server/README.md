@@ -35,4 +35,4 @@ the key itself. `gradlew newKey` (or `new-key.bat` in the folder above) makes a 
 named in `ADMIN_NAME` (wrangler.toml): the account's chat key and its profile (ID and name), and the request itself
 signed with that chat key, which only the logged-in game has. The Worker only checks these signatures with Mojang's
 public keys (in `worker.js`), because Mojang refuses requests from Cloudflare. The first account that makes a key is
-remembered (`key:owner` in the storage) and stays the only one. After a change of the account, delete that entry.
+remembered (`key:owner:<name>` in the storage) and stays the only one for that name. A new `ADMIN_NAME` starts a new entry.

@@ -284,8 +284,10 @@ async function makeKey(request, env) {
 	if (!(Math.abs(Date.now() - profile.timestamp) <= PROFILE_MS)) {
 		return answerKey(403, { error: "Your profile from Mojang is too old. Try again." });
 	}
-	// the account that did this first stays the only one, also if its name belongs to somebody else one day
-	const owner = await env.USERS.get("key:owner");
+	// the account that did this first under this owner name stays the only one, also if the name belongs to somebody
+	// else one day; a new ADMIN_NAME starts a new entry
+	const ownerEntry = "key:owner:" + admin.toLowerCase();
+	const owner = await env.USERS.get(ownerEntry);
 	if (owner && owner !== uuid) {
 		return answerKey(403, { error: "This is not the account that owns the key." });
 	}
@@ -294,7 +296,7 @@ async function makeKey(request, env) {
 		return answerKey(409, { error: "A newer key was made already." });
 	}
 	if (!owner) {
-		await env.USERS.put("key:owner", uuid);
+		await env.USERS.put(ownerEntry, uuid);
 	}
 	const number = Math.max(Math.floor(Date.now() / 1000), current.number + 1);
 	await env.USERS.put("key:current", JSON.stringify({ number, fingerprint, at: time }));

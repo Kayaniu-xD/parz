@@ -107,7 +107,7 @@ public final class ModUsers {
 	}
 
 	/** Accounts that always have the badge (the developer), also when the registry is not reachable. */
-	private static final String[] ALWAYS = {"pay2loze"};
+	private static final String[] ALWAYS = {"cattgoofy"};
 	private static volatile int version = 0;
 
 	/** Changes every time the list of users changes or custom names are switched on or off (so cached names are made again). */

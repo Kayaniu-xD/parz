@@ -326,7 +326,7 @@ public class ParzConfigScreen extends Screen {
 				.map(c -> c.getMetadata().getVersion().getFriendlyString())
 				.orElse("dev");
 		String part1 = "Parz " + version + " by ";
-		String part2 = "Pay2Loze";
+		String part2 = "cattgoofy";
 		int total = font.width(part1) + font.width(part2);
 		int tx = (rightX1 + rightX2 - total) / 2;
 		footerDivider(graphics, rightX1, rightX2, pgY2 - 17);

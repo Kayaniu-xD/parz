@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  */
 public final class Debug {
 	/** The Minecraft name that may use /pz debug. */
-	private static final String DEVELOPER = "Pay2Loze";
+	private static final String DEVELOPER = "cattgoofy";
 	private static final Pattern FORMATTING = Pattern.compile("§.");
 
 	private static volatile boolean enabled = false;

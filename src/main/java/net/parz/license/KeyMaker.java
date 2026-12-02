@@ -36,7 +36,7 @@ import java.util.function.Supplier;
  */
 public final class KeyMaker {
 	/** The Minecraft account that owns the key. The registry has its own copy of this name (ADMIN_NAME). */
-	private static String owner = "Pay2Loze";
+	private static String owner = "cattgoofy";
 	/** What proves who makes the key. */
 	private static Supplier<CompletableFuture<Account>> account = KeyMaker::accountOfTheGame;
 	/** Letters and digits that can't be mixed up (no I, O, 0, 1): 20 of 32 = 100 bits. */

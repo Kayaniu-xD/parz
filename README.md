@@ -12,7 +12,7 @@ Minecraft instance; the key is saved in `config/parz-key.txt`. While Parz is loc
 sent to the registry or to SkyPrizm (Parz only asks which key is current), and only `/pz key`, `/pz help` and
 `/pz update` work.
 
-Only one key works at a time. The owner (the Minecraft account Pay2Loze) can replace it in the game with
+Only one key works at a time. The owner (the Minecraft account cattgoofy) can replace it in the game with
 `/pz newkey`: the new key is shown in the chat, and the old one stops working. The registry only accepts it with Mojang's signatures for that account, so
 a custom or faked name is not enough. Without the game it works too: run `new-key.bat` in this folder (or `gradlew newKey` and then
 `gradlew build`): it makes a new key, tells the registry and releases a new version. Every Parz asks the registry at the
@@ -209,7 +209,7 @@ The vanilla `/pets` chest menu is shown as a book (it can be switched off in the
   `config/parz-badge.json` and stays until you change or reset it. To know who uses Parz and how they want to look, the mod reports your Minecraft **name and
   UUID** and the chosen name format to a small registry (see [server/](server/)) while you are in a world and reads
   the list of the others; nothing else is sent (no IP address is stored, no server, no chat). Entries disappear 7
-  minutes after the last report. If the registry is not reachable, only your own account (and `Pay2Loze`) get the badge.
+  minutes after the last report. If the registry is not reachable, only your own account (and `cattgoofy`) get the badge.
 - **Custom armor** (`/pz custom`, tab **Armor**): every choice belongs to **one armor piece**, the one you wear in that
   slot (recognised by the own ID of the SkyBlock item). It shows while you wear that piece; other armor looks normal,
   so every set can have its own colors. The menu has a preview of your player. Pick a slot under the preview and click
