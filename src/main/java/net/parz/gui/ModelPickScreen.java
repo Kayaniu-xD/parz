@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.parz.armor.ArmorLook;
 import net.parz.armor.HeadCatalog;
+import net.parz.armor.SkinList;
 import net.parz.item.ItemLook;
 import net.parz.mixin.ItemModelListAccessor;
 
@@ -34,8 +35,11 @@ final class ModelPickScreen extends Screen {
 	private static final int W = COLS * CELL + 8 + BAR_W + 24;
 	private static final int H = ROWS * CELL + 58;
 
-	/** One thing to click: the normal model (both null), an item model or a head. */
-	private record Choice(String model, String head, String label, String search) {
+	/** One thing to click: the normal model (both null), an item model, a head, or back to everything. */
+	private record Choice(String model, String head, String label, String search, boolean back) {
+		Choice(String model, String head, String label, String search) {
+			this(model, head, label, search, false);
+		}
 	}
 
 	private final Screen parent;
@@ -45,6 +49,9 @@ final class ModelPickScreen extends Screen {
 	private List<Choice> all = new ArrayList<>();
 	private List<Choice> shown = new ArrayList<>();
 	private int headCount = -1;
+	/** The animated skin whose single pictures are shown (after a right click on it), or null for everything. */
+	private Choice opened;
+	private int scrollBefore = 0;
 	private EditBox search;
 	private int scroll = 0;
 	private boolean dragging = false;
@@ -68,6 +75,9 @@ final class ModelPickScreen extends Screen {
 		search.setValue(query);
 		search.setHint(Component.literal("Search (item, or SkyBlock head)...").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY));
 		search.setResponder(text -> {
+			if (!text.isEmpty()) {
+				opened = null;
+			}
 			filter();
 			scroll = 0;
 		});
@@ -96,6 +106,22 @@ final class ModelPickScreen extends Screen {
 	}
 
 	private void filter() {
+		if (opened != null) {
+			List<Choice> list = new ArrayList<>();
+			list.add(new Choice(null, null, "Back to everything", "", true));
+			list.add(opened);
+			for (HeadCatalog.Head head : HeadCatalog.heads()) {
+				if (head.hash().equals(opened.head())) {
+					for (HeadCatalog.Head picture : SkinList.stillPictures(head)) {
+						list.add(new Choice(null, picture.hash(), picture.name(), ""));
+					}
+					break;
+				}
+			}
+			shown = list;
+			scroll = Math.min(scroll, maxScroll());
+			return;
+		}
 		String query = search.getValue().trim().toLowerCase(Locale.ROOT);
 		shown = query.isEmpty() ? all : all.stream().filter(choice -> HeadCatalog.containsWords(choice.search(), query)).toList();
 		scroll = Math.min(scroll, maxScroll());
@@ -115,6 +141,9 @@ final class ModelPickScreen extends Screen {
 
 	private ItemStack icon(Choice choice) {
 		return icons.computeIfAbsent(choice.model() + "|" + choice.head(), key -> {
+			if (choice.back()) {
+				return new ItemStack(Items.ARROW);
+			}
 			if (choice.head() != null) {
 				ItemStack stack = new ItemStack(Items.PLAYER_HEAD);
 				stack.set(DataComponents.PROFILE, ArmorLook.stillProfileFor(choice.head()));
@@ -150,7 +179,7 @@ final class ModelPickScreen extends Screen {
 			int x = gx + (i % COLS) * CELL;
 			int y = gy + (i / COLS) * CELL;
 			boolean hover = CustomUi.inside(mouseX, mouseY, x, y, CELL, CELL);
-			boolean selected = Objects.equals(choice.model(), current.model()) && Objects.equals(choice.head(), current.head());
+			boolean selected = !choice.back() && Objects.equals(choice.model(), current.model()) && Objects.equals(choice.head(), current.head());
 			graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, selected ? 0xFF3E8E57 : hover ? 0xAA6C7699 : 0x55000000);
 			graphics.item(icon(choice), x + 2, y + 2);
 			if (hover) {
@@ -169,12 +198,31 @@ final class ModelPickScreen extends Screen {
 		graphics.fill(bx, thumbY, bx + BAR_W, thumbY + thumb, dragging ? CustomUi.SELECTED_EDGE : 0xFF7C86A6);
 
 		if (hovered != null) {
-			graphics.setTooltipForNextFrame(font, Component.literal(hovered.label()), mouseX, mouseY);
+			List<Component> tip = new ArrayList<>();
+			tip.add(Component.literal(hovered.label()));
+			int pictures = hovered.head() == null ? 0 : SkinList.pictures(hovered.head()).size();
+			if (pictures > 1) {
+				tip.add(Component.literal(opened == null ? "Animated: right-click to pick one of its " + pictures + " pictures"
+						: "Moves through all " + pictures + " pictures").withStyle(ChatFormatting.GRAY));
+			} else if (opened != null && !hovered.back()) {
+				tip.add(Component.literal("One picture, stands still").withStyle(ChatFormatting.GRAY));
+			}
+			graphics.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
 		}
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (event.button() == 1 && opened == null && CustomUi.inside(event.x(), event.y(), gridX(), gridY(), COLS * CELL, ROWS * CELL)) {
+			int index = (scroll + (int) ((event.y() - gridY()) / CELL)) * COLS + (int) ((event.x() - gridX()) / CELL);
+			if (index < shown.size() && shown.get(index).head() != null && SkinList.pictures(shown.get(index).head()).size() > 1) {
+				opened = shown.get(index);
+				scrollBefore = scroll;
+				scroll = 0;
+				filter();
+			}
+			return true;
+		}
 		if (event.button() == 0) {
 			double mx = event.x();
 			double my = event.y();
@@ -182,6 +230,12 @@ final class ModelPickScreen extends Screen {
 				int index = (scroll + (int) ((my - gridY()) / CELL)) * COLS + (int) ((mx - gridX()) / CELL);
 				if (index < shown.size()) {
 					Choice choice = shown.get(index);
+					if (choice.back()) {
+						opened = null;
+						filter();
+						scroll = Math.min(scrollBefore, maxScroll());
+						return true;
+					}
 					chosen.accept(choice.head() != null ? current.withHead(choice.head()) : current.withModel(choice.model()));
 					onClose();
 				}

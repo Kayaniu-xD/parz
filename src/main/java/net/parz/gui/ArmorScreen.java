@@ -62,10 +62,14 @@ public class ArmorScreen extends Screen {
 	private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 	private static final String[] SLOT_NAMES = {"Helmet (head)", "Chestplate", "Leggings", "Boots"};
 
-	/** One thing to click in the grid: nothing (the red circle), a head or a color. */
-	private record Entry(HeadCatalog.Head head, Integer rgb, String label) {
+	/** One thing to click in the grid: nothing (the red circle), a head, a color, or back to all skins. */
+	private record Entry(HeadCatalog.Head head, Integer rgb, String label, boolean back) {
+		Entry(HeadCatalog.Head head, Integer rgb, String label) {
+			this(head, rgb, label, false);
+		}
+
 		boolean none() {
-			return head == null && rgb == null;
+			return head == null && rgb == null && !back;
 		}
 	}
 
@@ -78,6 +82,10 @@ public class ArmorScreen extends Screen {
 	private String status = "";
 	private List<Entry> entries = new ArrayList<>();
 	private int lastHeadCount = -1;
+	/** The animated skin whose single pictures are shown (after a right click on it), or null for all skins. */
+	private HeadCatalog.Head opened;
+	/** Where the list of all skins was scrolled to when one was opened. */
+	private int scrollBefore = 0;
 
 	private EditBox search;
 	private Button sameColorButton;
@@ -99,6 +107,9 @@ public class ArmorScreen extends Screen {
 		search.setHint(Component.literal("Search...").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY));
 		search.setMaxLength(40);
 		search.setResponder(text -> {
+			if (!text.isEmpty()) {
+				opened = null; // a search looks in all skins again
+			}
 			rebuild();
 			scroll = 0;
 		});
@@ -159,6 +170,16 @@ public class ArmorScreen extends Screen {
 	private void rebuild() {
 		String query = search == null ? "" : search.getValue().trim().toLowerCase(Locale.ROOT);
 		List<Entry> list = new ArrayList<>();
+		if (headSlot() && opened != null) {
+			list.add(new Entry(null, null, "Back to all skins", true));
+			list.add(new Entry(opened, null, opened.name()));
+			for (HeadCatalog.Head picture : SkinList.stillPictures(opened)) {
+				list.add(new Entry(picture, null, picture.name()));
+			}
+			entries = list;
+			scroll = Math.min(scroll, maxScroll());
+			return;
+		}
 		list.add(new Entry(null, null, "Nothing (normal armor)"));
 		if (headSlot()) {
 			List<HeadCatalog.Head> heads = HeadCatalog.heads();
@@ -199,6 +220,9 @@ public class ArmorScreen extends Screen {
 	}
 
 	private boolean isSelected(Entry entry) {
+		if (entry.back()) {
+			return false;
+		}
 		ArmorLook look = ArmorConfig.look();
 		if (headSlot()) {
 			return entry.none() ? look.skin() == null : entry.head() != null && entry.head().hash().equals(look.skin());
@@ -213,6 +237,12 @@ public class ArmorScreen extends Screen {
 	}
 
 	private void choose(Entry entry) {
+		if (entry.back()) {
+			opened = null;
+			rebuild();
+			scroll = Math.min(scrollBefore, maxScroll());
+			return;
+		}
 		String name = ArmorConfig.wornName(SLOTS[slot]);
 		if (ArmorConfig.choose(SLOTS[slot], entry.head() == null ? null : entry.head().hash(), entry.rgb())) {
 			status = fit((entry.none() ? "Normal again: " : "Saved " + entry.label() + " for ") + name);
@@ -361,13 +391,23 @@ public class ArmorScreen extends Screen {
 
 	private List<Component> tooltipOf(Entry entry) {
 		List<Component> tip = new ArrayList<>();
-		if (entry.none()) {
+		if (entry.back()) {
+			tip.add(Component.literal(entry.label()));
+		} else if (entry.none()) {
 			tip.add(Component.literal(entry.label()).withStyle(ChatFormatting.RED));
 		} else if (entry.head() != null) {
 			tip.add(Component.literal(entry.head().name()).withStyle(tierColor(entry.head().tier())));
 			tip.add(Component.literal(entry.head().id()).withStyle(ChatFormatting.DARK_GRAY));
 			if (SkinList.isAnimated(entry.head().hash())) {
 				tip.add(Component.literal("Animated skin (SkyBlock)").withStyle(ChatFormatting.LIGHT_PURPLE));
+				int pictures = SkinList.pictures(entry.head().hash()).size();
+				if (opened == null && pictures > 1) {
+					tip.add(Component.literal("Right-click: pick one of its " + pictures + " pictures").withStyle(ChatFormatting.GRAY));
+				} else if (opened != null) {
+					tip.add(Component.literal("Moves through all " + pictures + " pictures").withStyle(ChatFormatting.GRAY));
+				}
+			} else if (opened != null) {
+				tip.add(Component.literal("One picture, stands still").withStyle(ChatFormatting.GRAY));
 			}
 		} else {
 			tip.add(Component.literal(entry.label()).withStyle(DyeIcons.color(entry.label())));
@@ -381,6 +421,9 @@ public class ArmorScreen extends Screen {
 	}
 
 	private ItemStack iconOf(Entry entry) {
+		if (entry.back()) {
+			return new ItemStack(Items.ARROW);
+		}
 		if (entry.none()) {
 			return new ItemStack(Items.BARRIER);
 		}
@@ -432,6 +475,19 @@ public class ArmorScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (event.button() == 1 && headSlot() && opened == null && wearing()
+				&& inside(event.x(), event.y(), gridX(), gridY(), COLS * CELL, ROWS * CELL)) {
+			// a right click on an animated skin shows its pictures, each of which can be chosen on its own
+			int index = (scroll + (int) ((event.y() - gridY()) / CELL)) * COLS + (int) ((event.x() - gridX()) / CELL);
+			if (index < entries.size() && entries.get(index).head() != null
+					&& SkinList.pictures(entries.get(index).head().hash()).size() > 1) {
+				opened = entries.get(index).head();
+				scrollBefore = scroll;
+				scroll = 0;
+				rebuild();
+			}
+			return true;
+		}
 		if (event.button() == 0) {
 			double mx = event.x();
 			double my = event.y();
@@ -440,6 +496,7 @@ public class ArmorScreen extends Screen {
 			}
 			for (int i = 0; i < SLOTS.length; i++) {
 				if (inside(mx, my, slotX(i), slotY(), SLOT, SLOT)) {
+					opened = null;
 					slot = i;
 					scroll = 0;
 					status = "";

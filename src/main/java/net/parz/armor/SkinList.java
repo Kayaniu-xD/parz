@@ -56,6 +56,28 @@ public final class SkinList {
 		return skins;
 	}
 
+	/**
+	 * The different pictures of an animated skin, in their order (the first is the hash of the skin itself); empty for a
+	 * skin that does not move. Every other picture can be chosen on its own as a skin that stands still. The first
+	 * can't: its hash is the one that stands for the whole animation.
+	 */
+	public static List<String> pictures(String hash) {
+		load();
+		Animation animation = hash == null ? null : animations.get(hash);
+		return animation == null ? List.of() : List.copyOf(new java.util.LinkedHashSet<>(List.of(animation.frames())));
+	}
+
+	/** A head for each picture of an animated skin after the first, named "... (picture 2 of 36)". */
+	public static List<HeadCatalog.Head> stillPictures(HeadCatalog.Head skin) {
+		List<String> pictures = pictures(skin.hash());
+		List<HeadCatalog.Head> heads = new ArrayList<>();
+		for (int i = 1; i < pictures.size(); i++) {
+			heads.add(new HeadCatalog.Head(skin.id(), skin.name() + " (picture " + (i + 1) + " of " + pictures.size() + ")",
+					pictures.get(i), skin.tier()));
+		}
+		return heads;
+	}
+
 	public static boolean isAnimated(String hash) {
 		load();
 		return hash != null && animations.containsKey(hash);

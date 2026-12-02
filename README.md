@@ -215,7 +215,9 @@ The vanilla `/pets` chest menu is shown as a book (it can be switched off in the
   so every set can have its own colors. The menu has a preview of your player. Pick a slot under the preview and click
   what you want. **Helmet**: any SkyBlock item that is a head (armor heads, minions of every tier, and so on) or skin
   (helmet skins like Celestial Goldor, pet skins and their variants) is shown instead of your helmet; animated skins
-  move, for everybody with Parz. The items come from the public Hypixel items API and are saved in
+  move, for everybody with Parz. Right-click an animated skin (like the Awakened Wither Helmet Skin (Necron)) to see
+  its pictures one by one: each one from the second on can be chosen as a skin that stands still (the first one stands
+  for the whole animation). This works in the head list of the **Item** tab too. The items come from the public Hypixel items API and are saved in
   `config/parz-heads.json`; the skins are part of Parz and come from the public SkyBlock item repository, so new ones
   arrive with a Parz update. The list can be searched by name. **Chestplate, leggings and boots**: a color, from the palette or typed as `#RRGGBB` in
   the search box (the piece is drawn as leather armor in that color, whatever armor you really wear, SkyBlock armor included).
