@@ -165,6 +165,13 @@ The vanilla `/pets` chest menu is shown as a book (it can be switched off in the
   in your game and recognises each room by its blocks. The entrance is always at the bottom. Rooms show their name
   and the number of secrets, and their state (not entered / entered / cleared / completed / failed). A footer shows
   score, secrets, crypts and deaths. Move and resize the map with `/pz hud`. In the boss room the map is hidden.
+- **Boss Fight Statistics**: in the boss fight of a dungeon run, a "Statistics" box shows your numbers in the boss
+  fight next to the same numbers for the whole run, with the boss share in percent: DMG = your ability damage (the
+  "Your ... hit ... enemies for ... damage" messages), DEF = damage you took, HEAL = health you regained (both read
+  from the health on your action bar). Hypixel does not tell the client your beam, arrow or melee damage, so those
+  are not in DMG. The box stays 10 seconds after the boss fight; when the run is over the numbers are written to the
+  chat together with Hypixel's own Total Damage and Ally Healing of the run (Hypixel caps Total Damage at
+  2,147,483,647). Move and resize the box with `/pz hud`.
 - **M7 Dragon Arrow Stack**: in the dragon phase of the Master Mode 7 boss fight, a cyan ring appears while a dragon
   is spawning. It shows where to aim your bow so that the arrow lands on the stack position of that dragon, with the
   drop of the arrow included. The ring always faces you, is visible through walls and gets bigger with the distance.

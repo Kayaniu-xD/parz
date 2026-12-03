@@ -122,6 +122,12 @@ public final class ParzConfigDefinition {
 			"Rooms you have not entered are darker. A white check mark = cleared, green = completed, red cross = failed (read from the Magic Map if you carry it).",
 			true);
 
+	public static final Toggle BOSS_STATS = DUNGEONS.toggle(
+			"dungeons.boss_stats",
+			"Boss Fight Statistics",
+			"In the boss fight of a dungeon run a box shows your numbers in the boss fight next to the whole run: DMG = your ability damage (the \"Your ... hit ... for ... damage\" messages; Hypixel tells nobody your beam, arrow or melee damage), DEF = damage taken, HEAL = health regained. When the run is over they are written to the chat, with Hypixel's Total Damage and Ally Healing of the run. Move and resize the box with /pz hud.",
+			true);
+
 	public static final Toggle DRAGON_CIRCLES = DUNGEONS.toggle(
 			"dungeons.dragon_circles",
 			"M7 Dragon Arrow Stack",

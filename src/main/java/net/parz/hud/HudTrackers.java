@@ -9,6 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.parz.config.ParzConfigDefinition;
 import net.parz.dashboard.DashboardData;
 import net.parz.dashboard.DashboardTracker;
+import net.parz.dungeon.BossStats;
 import net.parz.dungeon.DungeonMap;
 import net.parz.fishing.TrophyFrogs;
 import net.parz.gui.HudEditorScreen;
@@ -23,6 +24,7 @@ import java.util.Locale;
 public final class HudTrackers {
 	public static final String MAP_KEY = "dungeon_map";
 	public static final String FROG_KEY = "trophy_frogs";
+	public static final String BOSS_KEY = "boss_stats";
 	public static final int WIDTH = 150;
 	public static final int HEIGHT = 41;
 	public static final float MIN_SCALE = 0.5f;
@@ -69,16 +71,18 @@ public final class HudTrackers {
 	}
 
 	public static int scaledWidth(String key) {
-		int width = MAP_KEY.equals(key) ? DungeonMap.width() : FROG_KEY.equals(key) ? TrophyFrogs.width() : WIDTH;
+		int width = MAP_KEY.equals(key) ? DungeonMap.width() : FROG_KEY.equals(key) ? TrophyFrogs.width()
+				: BOSS_KEY.equals(key) ? BossStats.width() : WIDTH;
 		return Math.round(width * scale(key));
 	}
 
 	public static int scaledHeight(String key) {
-		int height = MAP_KEY.equals(key) ? DungeonMap.height() : FROG_KEY.equals(key) ? TrophyFrogs.height() : HEIGHT;
+		int height = MAP_KEY.equals(key) ? DungeonMap.height() : FROG_KEY.equals(key) ? TrophyFrogs.height()
+				: BOSS_KEY.equals(key) ? BossStats.height() : HEIGHT;
 		return Math.round(height * scale(key));
 	}
 
-	/** Everything the HUD editor can move: the pinned trackers, the dungeon map and the trophy frogs. */
+	/** Everything the HUD editor can move: the pinned trackers, the dungeon map, the trophy frogs and the boss stats. */
 	public static List<String> editorKeys() {
 		List<String> keys = new java.util.ArrayList<>(DashboardData.get().hudPinned);
 		if (ParzConfigDefinition.DUNGEON_MAP.isEnabled()) {
@@ -86,6 +90,9 @@ public final class HudTrackers {
 		}
 		if (ParzConfigDefinition.TROPHY_FROGS.isEnabled()) {
 			keys.add(FROG_KEY);
+		}
+		if (ParzConfigDefinition.BOSS_STATS.isEnabled()) {
+			keys.add(BOSS_KEY);
 		}
 		return keys;
 	}
@@ -108,6 +115,11 @@ public final class HudTrackers {
 			// the frog list starts at the left, in the middle; its top stays put when finished frogs are hidden
 			y = (screenH - Math.round(TrophyFrogs.fullHeight() * scale(key))) / 2;
 		}
+		if (BOSS_KEY.equals(key) && pos == null) {
+			// the boss statistics start at the right, in the middle (below the dungeon map)
+			x = screenW - scaledWidth(key) - 4;
+			y = (screenH - scaledHeight(key)) / 2;
+		}
 		x = Math.max(0, Math.min(screenW - scaledWidth(key), x));
 		y = Math.max(0, Math.min(screenH - scaledHeight(key), y));
 		return new int[]{x, y};
@@ -123,6 +135,8 @@ public final class HudTrackers {
 			DungeonMap.drawUnscaled(graphics, font, 0, 0, Minecraft.getInstance().gui.screen() instanceof HudEditorScreen);
 		} else if (FROG_KEY.equals(key)) {
 			TrophyFrogs.drawUnscaled(graphics, font, 0, 0);
+		} else if (BOSS_KEY.equals(key)) {
+			BossStats.drawUnscaled(graphics, font, 0, 0);
 		} else {
 			drawUnscaled(graphics, font, key, 0, 0);
 		}

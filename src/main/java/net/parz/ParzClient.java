@@ -66,6 +66,7 @@ public class ParzClient implements ClientModInitializer {
 		HudTrackers.register();
 		DungeonMap.register();
 		DragonMarkers.register();
+		net.parz.dungeon.BossStats.register();
 		ModUpdater.checkOnStartup();
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
