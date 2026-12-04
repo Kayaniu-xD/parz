@@ -10,13 +10,22 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.Vec3;
 import net.parz.Debug;
 import net.parz.config.ParzConfigDefinition;
 import net.parz.gui.HudEditorScreen;
 import net.parz.hud.HudTrackers;
 import net.parz.skyblock.SkyBlockDetector;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,8 +37,8 @@ import java.util.regex.Pattern;
  * <p>Hypixel tells the client none of your own damage or healing while you play: the damage numbers above the mobs
  * belong to everybody. So only what is exact is counted:
  * <ul>
- *   <li>DMG: the "Your Witherborn hit 3 enemies for 1,234 damage." messages (abilities, pets and items). Beam,
- *       arrow and melee hits are not in it.</li>
+ *   <li>DMG: the "Your Witherborn hit 3 enemies for 1,234 damage." messages (abilities, pets and items), which are
+ *       exact, plus your beam and melee hits, which are estimated (see {@link #onAttack()}). Arrows are not in it.</li>
  *   <li>DEF and HEAL: every drop and rise of the health on your action bar.</li>
  * </ul>
  * The end-of-run summary of Hypixel adds its own totals for the whole run (Total Damage, capped at 2,147,483,647 by
@@ -49,6 +58,20 @@ public final class BossStats {
 	/** The boss who talks during the clear, not in a boss fight. */
 	private static final String WATCHER = "The Watcher";
 	private static final double HYPIXEL_DAMAGE_CAP = Integer.MAX_VALUE;
+	/** The name of a damage number above a mob: "12,345" or "✧12,345✧" (colors and pack icons removed). */
+	private static final Pattern SPLASH = Pattern.compile("^[^\\p{L}\\d\\s]{0,3}(\\d[\\d,]*)[^\\p{L}\\d\\s]{0,3}$");
+	private static final Pattern PACK_ICONS = Pattern.compile("\\p{Co}");
+
+	// a click is matched with the damage numbers that appear on its line of sight once the server had time to answer
+	/** How far the beam reaches, in blocks. */
+	private static final double SHOT_RANGE = 32;
+	/** How far a damage number may be from the line of sight (they appear around the mob, big bosses are wide). */
+	private static final double SHOT_WIDTH = 3;
+	/** Two numbers of one click closer than this are one mob hit twice: only the first counts. */
+	private static final double SAME_MOB = 1.5;
+	private static final long SHOT_EARLY_MS = 80;
+	private static final long SHOT_LATE_MS = 300;
+	private static final int MAX_SHOTS = 40;
 
 	/** How long the box stays up after the boss fight. */
 	private static final long SHOW_AFTER_MS = 10_000;
@@ -63,12 +86,22 @@ public final class BossStats {
 	private static final int DEF = 1;
 	private static final int HEAL = 2;
 	private static final String[] LABELS = {"DMG", "DEF", "HEAL"};
-	private static final String[] MEANINGS = {"ability damage", "damage taken", "health regained"};
+	private static final String[] MEANINGS = {"damage", "damage taken", "health regained"};
 	/** What the box shows in /pz hud while there is no fight yet. */
 	private static final double[][] PREVIEW = {{4_600_000, 133_000, 2_000_000}, {26_300_000, 443_000, 4_900_000}};
 
 	private static final double[] run = new double[3];
 	private static final double[] boss = new double[3];
+	/** The part of DMG that are estimated beam and melee hits: whole run, boss fight. */
+	private static final double[] hits = new double[2];
+
+	/** One left click: when, from where, where to, and the damage numbers already given to it. */
+	private record Shot(long at, long ping, Vec3 eye, Vec3 direction, List<Vec3> taken) {
+	}
+
+	private static final ArrayDeque<Shot> shots = new ArrayDeque<>();
+	/** Damage numbers already looked at in this world (entity ids). */
+	private static final Set<Integer> seenSplashes = new HashSet<>();
 	private static boolean inRun = false;
 	private static boolean inBoss = false;
 	private static String floor = "";
@@ -109,7 +142,12 @@ public final class BossStats {
 		if (!enabled() || client.level == null || client.player == null) {
 			inRun = inBoss = false;
 			summaryAt = -1;
+			shots.clear();
 			return;
+		}
+		if (levelChangedAt == now) {
+			seenSplashes.clear();
+			shots.clear();
 		}
 		if (inRun && client.level != runLevel) {
 			// left the dungeon: a boss fight that had no summary from Hypixel yet gets its message now
@@ -129,6 +167,9 @@ public final class BossStats {
 		if (inRun && !DungeonInfo.floor().isEmpty()) {
 			floor = DungeonInfo.floor();
 		}
+		if (inRun) {
+			readSplashes(client, now);
+		}
 		if (summaryAt > 0 && now >= summaryAt) {
 			summaryAt = -1;
 			postSummary(client);
@@ -138,6 +179,8 @@ public final class BossStats {
 	private static void startRun(Minecraft client) {
 		java.util.Arrays.fill(run, 0);
 		java.util.Arrays.fill(boss, 0);
+		java.util.Arrays.fill(hits, 0);
+		shots.clear();
 		inRun = true;
 		inBoss = false;
 		runLevel = client.level;
@@ -168,6 +211,80 @@ public final class BossStats {
 		run[stat] += amount;
 		if (inBoss) {
 			boss[stat] += amount;
+		}
+	}
+
+	// ---- beam and melee hits -------------------------------------------------------------------
+
+	/**
+	 * A left click (called by {@code MinecraftAttackMixin}): a beam of the Mage or a melee hit. Hypixel does not say
+	 * whose damage a damage number is, and the numbers of your teammates appear too. So a number counts as yours only
+	 * if it appears on your line of sight, about one ping after your click, and only one number per mob and click.
+	 * In a boss fight a teammate's number on the same boss can still be taken for yours: this part is an estimate.
+	 */
+	public static void onAttack() {
+		Minecraft client = Minecraft.getInstance();
+		if (!inRun || !enabled() || client.player == null || client.getConnection() == null) {
+			return;
+		}
+		var info = client.getConnection().getPlayerInfo(client.player.getUUID());
+		long ping = info == null ? 0 : Math.max(0, Math.min(1500, info.getLatency()));
+		shots.addLast(new Shot(System.currentTimeMillis(), ping, client.player.getEyePosition(),
+				client.player.getViewVector(1f).normalize(), new ArrayList<>()));
+		while (shots.size() > MAX_SHOTS) {
+			shots.removeFirst();
+		}
+	}
+
+	private static void readSplashes(Minecraft client, long now) {
+		if (client.level == null) {
+			return;
+		}
+		for (Entity entity : client.level.entitiesForRendering()) {
+			if (!(entity instanceof ArmorStand) || seenSplashes.contains(entity.getId()) || entity.getCustomName() == null) {
+				continue;
+			}
+			// the name comes a moment after the armor stand: unnamed ones are looked at again next tick
+			seenSplashes.add(entity.getId());
+			String name = PACK_ICONS.matcher(strip(entity.getCustomName().getString())).replaceAll("").trim();
+			Matcher m = SPLASH.matcher(name);
+			if (m.matches()) {
+				claim(entity.position(), number(m.group(1)), now);
+			}
+		}
+		if (seenSplashes.size() > 20_000) {
+			seenSplashes.clear(); // old ids are gone long ago; the numbers on screen are only seen once more
+		}
+		shots.removeIf(shot -> now - shot.at() > shot.ping() + SHOT_LATE_MS + 1000);
+	}
+
+	/** Gives a damage number to the newest click it fits, if there is one. */
+	private static void claim(Vec3 where, double damage, long now) {
+		Iterator<Shot> newestFirst = shots.descendingIterator();
+		while (newestFirst.hasNext()) {
+			Shot shot = newestFirst.next();
+			long after = now - shot.at();
+			if (after < Math.max(0, shot.ping() - SHOT_EARLY_MS) || after > shot.ping() + SHOT_LATE_MS) {
+				continue;
+			}
+			Vec3 offset = where.subtract(shot.eye());
+			double along = offset.dot(shot.direction());
+			if (along < -1 || along > SHOT_RANGE) {
+				continue;
+			}
+			if (offset.subtract(shot.direction().scale(along)).length() > SHOT_WIDTH) {
+				continue;
+			}
+			if (shot.taken().stream().anyMatch(other -> other.distanceTo(where) < SAME_MOB)) {
+				continue;
+			}
+			shot.taken().add(where);
+			add(DMG, damage);
+			hits[0] += damage;
+			if (inBoss) {
+				hits[1] += damage;
+			}
+			return;
 		}
 	}
 
@@ -269,6 +386,11 @@ public final class BossStats {
 					.append(Component.literal(shortNumber(boss[i])).withStyle(ChatFormatting.LIGHT_PURPLE))
 					.append(Component.literal("/" + shortNumber(run[i])).withStyle(ChatFormatting.WHITE))
 					.append(Component.literal(" (" + percent(boss[i], run[i]) + ") " + MEANINGS[i]).withStyle(ChatFormatting.GRAY));
+			if (i == DMG) {
+				text.append(Component.literal(" (beam/melee " + shortNumber(hits[1]) + "/" + shortNumber(hits[0])
+						+ " estimated, abilities " + shortNumber(boss[DMG] - hits[1]) + "/" + shortNumber(run[DMG] - hits[0])
+						+ " exact)").withStyle(ChatFormatting.DARK_GRAY));
+			}
 		}
 		if (hypixelDamage >= 0 || allyHealing >= 0) {
 			text.append(Component.literal("\n  Hypixel, whole run:").withStyle(ChatFormatting.GRAY));

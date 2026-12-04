@@ -9,6 +9,7 @@
 		"PetsScrollMixin",
 		"DragonPacketsMixin",
 		"ServerChatMixin",
+		"MinecraftAttackMixin",
 		"HurtShakeMixin",
 		"TabBadgeMixin",
 		"NameTagBadgeMixin",

@@ -125,7 +125,7 @@ public final class ParzConfigDefinition {
 	public static final Toggle BOSS_STATS = DUNGEONS.toggle(
 			"dungeons.boss_stats",
 			"Boss Fight Statistics",
-			"In the boss fight of a dungeon run a box shows your numbers in the boss fight next to the whole run: DMG = your ability damage (the \"Your ... hit ... for ... damage\" messages; Hypixel tells nobody your beam, arrow or melee damage), DEF = damage taken, HEAL = health regained. When the run is over they are written to the chat, with Hypixel's Total Damage and Ally Healing of the run. Move and resize the box with /pz hud.",
+			"In the boss fight of a dungeon run a box shows your numbers in the boss fight next to the whole run: DMG = your damage: abilities exactly (the \"Your ... hit ... for ... damage\" messages) plus your beam and melee hits as an estimate (damage numbers on your line of sight right after your click; teammates' hits on the same boss can slip in). Arrows are not counted, DEF = damage taken, HEAL = health regained. When the run is over they are written to the chat, with Hypixel's Total Damage and Ally Healing of the run. Move and resize the box with /pz hud.",
 			true);
 
 	public static final Toggle DRAGON_CIRCLES = DUNGEONS.toggle(
