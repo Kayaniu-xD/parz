@@ -288,6 +288,11 @@ public final class BossStats {
 		}
 	}
 
+	/** True if this armor stand name is a damage number above a mob. */
+	public static boolean isDamageNumber(String name) {
+		return SPLASH.matcher(PACK_ICONS.matcher(strip(name)).replaceAll("").trim()).matches();
+	}
+
 	// ---- messages ------------------------------------------------------------------------------
 
 	/** A chat line of the server (called on the game thread). */

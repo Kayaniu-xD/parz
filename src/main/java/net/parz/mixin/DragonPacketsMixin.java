@@ -9,13 +9,20 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Gives the dragon arrow stack indicator the two packets it needs: the spawn particles and the dragon itself. */
+/**
+ * Gives the dragon arrow stack indicator the two packets it needs: the spawn particles and the dragon itself. FPS Boost
+ * drops particle spam here too, after the dragon markers have read the packet.
+ */
 @Mixin(ClientPacketListener.class)
 public abstract class DragonPacketsMixin {
-	@Inject(method = "handleParticleEvent(Lnet/minecraft/network/protocol/game/ClientboundLevelParticlesPacket;)V", at = @At("HEAD"))
+	@Inject(method = "handleParticleEvent(Lnet/minecraft/network/protocol/game/ClientboundLevelParticlesPacket;)V", at = @At("HEAD"), cancellable = true)
 	private void parz$particles(ClientboundLevelParticlesPacket packet, CallbackInfo ci) {
 		try {
 			DragonMarkers.onParticles(packet);
+			// FPS Boost: dropped only on the game thread, after the dragon markers have seen the packet
+			if (net.minecraft.client.Minecraft.getInstance().isSameThread() && net.parz.misc.Performance.hideParticles(packet)) {
+				ci.cancel();
+			}
 		} catch (Throwable t) {
 			net.parz.Debug.error("dragon particles", t);
 		}

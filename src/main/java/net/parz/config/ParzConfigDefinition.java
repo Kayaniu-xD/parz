@@ -134,6 +134,33 @@ public final class ParzConfigDefinition {
 			"Only in the Master Mode 7 boss fight (dragon phase): while a dragon spawns, a cyan ring shows where to aim your bow for the arrow stack (the arrow drop is included). Same positions and calculation as the Wither Dragons feature of NoammAddons.",
 			true);
 
+	// ---- Performance ---------------------------------------------------------------------
+	public static final Category PERFORMANCE = category("Performance", "Makes the game run smoother.");
+
+	public static final Toggle FPS_BOOST = PERFORMANCE.toggle(
+			"performance.fps_boost",
+			"FPS Boost",
+			"Leaves out what SkyBlock sends in masses and slows the game down: switch the parts below on or off. Only the drawing is left out, so the boss statistics and the other features keep working. Sodium, EntityCulling and the like can't do this: they don't know what is clutter on SkyBlock.",
+			false);
+
+	public static final Toggle FPS_DAMAGE_NUMBERS = PERFORMANCE.toggle(
+			"performance.damage_numbers",
+			"Hide Damage Numbers",
+			"Part of FPS Boost: the damage numbers above mobs are not drawn. In dungeon boss fights these are hundreds of floating texts.",
+			true);
+
+	public static final Toggle FPS_PARTICLES = PERFORMANCE.toggle(
+			"performance.particles",
+			"Fewer Particles",
+			"Part of FPS Boost: hides the particle spam of the server (explosions, fireworks, hit sparks, smoke, magic, hearts, portals). Dust and flames stay, because Hypixel marks things with them (the M7 dragon spawns, for example).",
+			true);
+
+	public static final Toggle FPS_FAR_HOLOGRAMS = PERFORMANCE.toggle(
+			"performance.far_holograms",
+			"Hide Far Holograms",
+			"Part of FPS Boost: floating hologram text (names over NPCs and mobs, signs of the hubs) farther away than 24 blocks is not drawn.",
+			true);
+
 	// ---- Crystal Hollows -----------------------------------------------------------------
 	public static final Category HOLLOWS = category("Crystal Hollows", "Tools for the Crystal Hollows.");
 

@@ -182,6 +182,17 @@ The vanilla `/pets` chest menu is shown as a book (it can be switched off in the
   The positions and the calculation are the ones of the Wither Dragons feature of
   [NoammAddons](https://github.com/Noamm9/NoammAddons).
 
+### Performance
+- **FPS Boost** (off by default): leaves out the SkyBlock clutter that general performance mods (Sodium,
+  EntityCulling, ...) can't recognise. Three parts, each can be switched off on its own:
+  - **Hide Damage Numbers**: the damage numbers above mobs are not drawn.
+  - **Fewer Particles**: the particle spam of the server (explosions, fireworks, hit sparks, smoke, magic, hearts,
+    portals) is dropped. Dust and flames stay, since Hypixel marks things with them (the M7 dragon arrow stack still
+    gets its spawn particles).
+  - **Hide Far Holograms**: floating hologram text farther away than 24 blocks is not drawn.
+
+  Only the drawing is left out: the game still knows these things, so the boss statistics keep counting.
+
 ### Crystal Hollows
 - **Nucleus Slot Machine**: when you place all crystals and the loot bundle of the Crystal Nucleus appears in the
   chat, a slot machine with three reels spins on your screen and stops on the rarest item you got (rated with the loot
