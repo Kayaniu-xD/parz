@@ -140,8 +140,8 @@ public final class StorageView {
 				continue; // the filler panes of the menu have no name
 			}
 			String lower = name.toLowerCase(Locale.ROOT);
-			if (lower.equals("ender chest") || lower.equals("backpacks")) {
-				continue; // the headings of the two rows of the menu, not pages
+			if (lower.equals("backpacks")) {
+				continue; // the heading of the backpack row, not a page ("Ender Chest" on its own is page 1)
 			}
 			boolean pane = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("glass_pane");
 			boolean locked = lower.contains("locked");
@@ -172,7 +172,9 @@ public final class StorageView {
 			Entry entry = list.get(i);
 			Matcher m = TRAILING_NUMBER.matcher(clean(entry.stack().getHoverName().getString()).trim());
 			int n = -1;
-			if (m.find()) {
+			if (ender && clean(entry.stack().getHoverName().getString()).trim().equalsIgnoreCase("ender chest")) {
+				n = 1; // the first page is simply called "Ender Chest"
+			} else if (m.find()) {
 				n = Integer.parseInt(m.group(1));
 			} else if (ender && entry.stack().getCount() > 1) {
 				n = entry.stack().getCount();
