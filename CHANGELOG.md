@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.182
+
+### Improved
+- Faster menus: panels, dividers and gradients are drawn with a few draw calls instead of hundreds, which was costing fps in the storage menu and the other Parz menus
+- Faster storage menu: the menu slots are read 10 times a second instead of several times per frame
+
 ## 1.0.181
 
 ### Fixed

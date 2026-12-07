@@ -55,17 +55,16 @@ public final class TooltipStyle {
 
 	/** A heading with the purple gradient line under it. */
 	public static void rule(GuiGraphicsExtractor graphics, int x1, int x2, int y) {
-		for (int x = x1; x < x2; x += 2) {
-			float t = (x - x1) / (float) Math.max(1, x2 - x1);
-			graphics.fill(x, y, Math.min(x + 2, x2), y + 1, BookStyle.lerpColor(BORDER_A, BORDER_B, t));
+		// a few wide steps: every fill is one more thing to draw each frame
+		int width = Math.max(1, x2 - x1);
+		int step = Math.max(2, width / 24);
+		for (int x = x1; x < x2; x += step) {
+			float t = (x - x1) / (float) width;
+			graphics.fill(x, y, Math.min(x + step, x2), y + 1, BookStyle.lerpColor(BORDER_A, BORDER_B, t));
 		}
 	}
 
 	private static void verticalGradient(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2, int from, int to) {
-		int height = y2 - y1;
-		for (int y = 0; y < height; y += 2) {
-			float t = y / (float) Math.max(1, height);
-			graphics.fill(x1, y1 + y, x2, Math.min(y1 + y + 2, y2), BookStyle.lerpColor(from, to, t));
-		}
+		graphics.fillGradient(x1, y1, x2, y2, from, to); // one draw instead of one per two pixels
 	}
 }

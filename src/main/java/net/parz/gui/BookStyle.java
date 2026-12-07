@@ -72,10 +72,7 @@ public final class BookStyle {
 		int pgX1 = f.pgX1(), pgY1 = f.pgY1(), pgX2 = f.pgX2(), pgY2 = f.pgY2(), mid = f.mid();
 		TooltipStyle.panel(graphics, px, py, px + pw, py + ph);
 		// the spine: a gradient line between the pages
-		for (int y = pgY1; y < pgY2; y += 2) {
-			float t = (y - pgY1) / (float) Math.max(1, pgY2 - pgY1);
-			graphics.fill(mid - 1, y, mid + 1, Math.min(y + 2, pgY2), lerpColor(TooltipStyle.BORDER_A, TooltipStyle.BORDER_B, t));
-		}
+		graphics.fillGradient(mid - 1, pgY1, mid + 1, pgY2, TooltipStyle.BORDER_A, TooltipStyle.BORDER_B);
 	}
 
 	/** The website look has no ribbon any more (kept so the screens do not have to change). */
@@ -99,10 +96,11 @@ public final class BookStyle {
 		int ly = y + 13;
 		int cx = (x1 + x2) / 2;
 		// fading divider line with a small diamond in the middle
-		for (int x = x1; x < x2; x++) {
-			float distance = Math.abs(x - cx) / (float) ((x2 - x1) / 2);
-			int alpha = (int) (0xFF * (1f - distance * 0.85f));
-			graphics.fill(x, ly, x + 1, ly + 1, (alpha << 24) | (DIVIDER & 0xFFFFFF));
+		int step = Math.max(1, (x2 - x1) / 48); // wide steps: every fill is one more thing to draw each frame
+		for (int x = x1; x < x2; x += step) {
+			float distance = Math.abs(x + step / 2 - cx) / (float) Math.max(1, (x2 - x1) / 2);
+			int alpha = (int) (0xFF * Math.max(0f, 1f - distance * 0.85f));
+			graphics.fill(x, ly, Math.min(x + step, x2), ly + 1, (alpha << 24) | (DIVIDER & 0xFFFFFF));
 		}
 		graphics.fill(cx - 1, ly - 2, cx + 2, ly + 3, PAGE_INNER);
 		gem(graphics, cx, ly, ACCENT);
@@ -110,10 +108,11 @@ public final class BookStyle {
 
 	public static void footerDivider(GuiGraphicsExtractor graphics, int x1, int x2, int y) {
 		int cx = (x1 + x2) / 2;
-		for (int x = x1; x < x2; x++) {
-			float distance = Math.abs(x - cx) / (float) ((x2 - x1) / 2);
-			int alpha = (int) (0xB0 * (1f - distance));
-			graphics.fill(x, y, x + 1, y + 1, (alpha << 24) | (DIVIDER & 0xFFFFFF));
+		int step = Math.max(1, (x2 - x1) / 48);
+		for (int x = x1; x < x2; x += step) {
+			float distance = Math.abs(x + step / 2 - cx) / (float) Math.max(1, (x2 - x1) / 2);
+			int alpha = (int) (0xB0 * Math.max(0f, 1f - distance));
+			graphics.fill(x, y, Math.min(x + step, x2), y + 1, (alpha << 24) | (DIVIDER & 0xFFFFFF));
 		}
 	}
 
@@ -136,9 +135,10 @@ public final class BookStyle {
 		if (width <= 0) {
 			return;
 		}
-		for (int x = 0; x < width; x += 2) {
+		int step = Math.max(2, width / 48);
+		for (int x = 0; x < width; x += step) {
 			float t = x / (float) width;
-			graphics.fill(x1 + x, y1, Math.min(x1 + x + 2, x2), y2, lerpColor(from, to, t));
+			graphics.fill(x1 + x, y1, Math.min(x1 + x + step, x2), y2, lerpColor(from, to, t));
 		}
 	}
 

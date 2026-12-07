@@ -125,7 +125,23 @@ public final class StorageView {
 	// Reading the menus
 	// ======================================================================================
 
+	private static AbstractContainerScreen<?> entriesOf;
+	private static long entriesAt = 0;
+	private static long overviewFor = -1;
+	private static List<Entry> entriesList = List.of();
+
+	/** The entries of the menu, read at most 10 times a second (it is asked several times per frame, and by every click). */
 	private static List<Entry> entries(AbstractContainerScreen<?> container) {
+		long now = System.nanoTime();
+		if (container != entriesOf || now - entriesAt > 100_000_000L) {
+			entriesList = readEntries(container);
+			entriesOf = container;
+			entriesAt = now;
+		}
+		return entriesList;
+	}
+
+	private static List<Entry> readEntries(AbstractContainerScreen<?> container) {
 		List<Entry> list = new ArrayList<>();
 		for (Slot slot : container.getMenu().slots) {
 			if (slot.container instanceof Inventory) {
@@ -446,14 +462,17 @@ public final class StorageView {
 		}
 		ender = tilesOf(enderEntries, true);
 		packs = tilesOf(packEntries, false);
-		List<StorageCache.Info> infos = new ArrayList<>();
-		for (Tile tile : ender) {
-			infos.add(new StorageCache.Info(tile.key(), tile.icon().copy(), tile.locked()));
+		if (entriesAt != overviewFor) { // only when the entries were read again, not on every frame
+			overviewFor = entriesAt;
+			List<StorageCache.Info> infos = new ArrayList<>();
+			for (Tile tile : ender) {
+				infos.add(new StorageCache.Info(tile.key(), tile.icon().copy(), tile.locked()));
+			}
+			for (Tile tile : packs) {
+				infos.add(new StorageCache.Info(tile.key(), tile.icon().copy(), tile.locked()));
+			}
+			StorageCache.setOverview(infos);
 		}
-		for (Tile tile : packs) {
-			infos.add(new StorageCache.Info(tile.key(), tile.icon().copy(), tile.locked()));
-		}
-		StorageCache.setOverview(infos);
 
 		// ---- window ----------------------------------------------------------------------------
 		int pad = 10;
