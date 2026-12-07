@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.172
+
+### New
+- **Hide Scoreboard**: new option that does not draw the scoreboard (the sidebar of the game), for example if you want to use the scoreboard of another mod. Switch it on in `/pz` > General > Hide Scoreboard (off by default). The scoreboard itself stays, so mods that read it keep working.
+
 ## 1.0.171
 
 ### New

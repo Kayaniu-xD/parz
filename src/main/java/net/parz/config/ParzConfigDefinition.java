@@ -45,6 +45,12 @@ public final class ParzConfigDefinition {
 			"Shows the /storage menu (Ender Chest pages and Backpacks) in the design of the Parz website: dark purple panel with a purple border. Off: the normal menu.",
 			true);
 
+	public static final Toggle HIDE_SIDEBAR = GENERAL.toggle(
+			"general.hide_sidebar",
+			"Hide Scoreboard",
+			"Does not draw the scoreboard (the sidebar of the game), for example to use the scoreboard of another mod instead. The scoreboard itself stays, so mods that read it keep working. A scoreboard that another mod draws on its own is not affected.",
+			false);
+
 	public static final Toggle NO_HURT_SHAKE = GENERAL.toggle(
 			"general.no_hurt_shake",
 			"Remove Damage Shake",

@@ -10,6 +10,7 @@
 		"StorageMenuMixin",
 		"StoragePageMixin",
 		"SlotAccessor",
+		"HideSidebarMixin",
 		"DragonPacketsMixin",
 		"ServerChatMixin",
 		"MinecraftAttackMixin",
