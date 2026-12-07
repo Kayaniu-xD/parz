@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.174
+
+### Improved
+- **New look for `/pz pv`**: the profile viewer now uses the design of the other Parz menus and the website: a dark purple panel with a purple gradient border, purple cards and buttons with pixel borders, square corners.
+
 ## 1.0.173
 
 ### Improved

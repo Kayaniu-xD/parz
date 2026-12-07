@@ -6,23 +6,23 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * The look of the profile viewer, after the contest trackers of the game's overlays: a see-through black box with
- * rounded corners, orange headings, white labels and bright values, in small cards.
+ * The look of the profile viewer, the same as the other menus of Parz and the website: a dark purple tooltip panel with a
+ * purple gradient border, purple cards with a pixel border, gold headings, white labels and bright values.
  */
 final class PvStyle {
 	/** The window itself. */
-	static final int PANEL = 0xDC000000;
+	static final int PANEL = 0xF0100010;
 	/** A card or button on it. */
-	static final int CARD = 0x17FFFFFF;
+	static final int CARD = 0xFF1C0A2C;
 	/** An empty slot, the track of a bar. */
-	static final int SLOT = 0x22FFFFFF;
-	static final int HOVER = 0x38FFFFFF;
+	static final int SLOT = 0xFF0B0014;
+	static final int HOVER = 0xFF2C1050;
 	/** What is chosen (a tab, a storage). */
-	static final int PICKED = 0x50FFAA00;
+	static final int PICKED = 0xFF3A1A6A;
 	/** What is finished, or the better one of two. */
 	static final int DONE = 0x4044DD55;
 	static final int TEXT = 0xFFFFFFFF;
-	static final int DIM = 0xFFA8A8A8;
+	static final int DIM = 0xFFAAAAAA;
 	/** Headings; the game's gold. */
 	static final int GOLD = 0xFFFFAA00;
 	static final int GREEN = 0xFF55FF55;
@@ -39,22 +39,16 @@ final class PvStyle {
 	private PvStyle() {
 	}
 
-	/** A filled box with rounded corners (small ones less round, lines stay as they are). */
+	/** A filled box with square pixel corners; cards, buttons and slots get a purple pixel border like on the website. */
 	static void box(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
-		int side = Math.min(x2 - x1, y2 - y1);
-		int radius = side >= 150 ? 6 : side >= 20 ? 4 : side >= 14 ? 3 : side >= 8 ? 2 : 0;
-		if (radius == 0) {
-			g.fill(x1, y1, x2, y2, color);
-			return;
+		g.fill(x1, y1, x2, y2, color);
+		if (y2 - y1 >= 8 && x2 - x1 >= 8) {
+			if (color == HOVER || color == PICKED) {
+				g.outline(x1, y1, x2 - x1, y2 - y1, 0xFF5000FF);
+			} else if (color == CARD || color == SLOT) {
+				g.outline(x1, y1, x2 - x1, y2 - y1, 0xFF28007F);
+			}
 		}
-		// row by row, so nothing is painted twice (the colors are see-through)
-		for (int row = 0; row < radius; row++) {
-			double up = radius - row - 0.5;
-			int in = (int) Math.round(radius - Math.sqrt(radius * radius - up * up));
-			g.fill(x1 + in, y1 + row, x2 - in, y1 + row + 1, color);
-			g.fill(x1 + in, y2 - row - 1, x2 - in, y2 - row, color);
-		}
-		g.fill(x1, y1 + radius, x2, y2 - radius, color);
 	}
 
 	/** How high a widget with this many lines is. */

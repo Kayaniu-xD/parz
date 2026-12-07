@@ -42,7 +42,6 @@ public final class PvScreen extends Screen {
 	/** What a Minecraft name looks like. */
 	public static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 
-	private static final int PANEL = PvStyle.PANEL;
 	static final int BOX = PvStyle.CARD;
 	static final int SLOT = PvStyle.SLOT;
 	static final int HOVER = PvStyle.HOVER;
@@ -265,7 +264,7 @@ public final class PvScreen extends Screen {
 		areas.clear();
 		tooltip = null;
 		tooltipItem = null;
-		PvStyle.box(g, px, py, px + w, py + h, PANEL);
+		net.parz.gui.TooltipStyle.panel(g, px, py, px + w, py + h);
 		header(g);
 		tabs(g);
 
