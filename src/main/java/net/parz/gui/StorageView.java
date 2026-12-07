@@ -140,9 +140,8 @@ public final class StorageView {
 				continue; // the filler panes of the menu have no name
 			}
 			String lower = name.toLowerCase(Locale.ROOT);
-			String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-			if (lower.equals("backpacks") || (lower.equals("ender chest") && itemId.equals("ender_chest"))) {
-				continue; // the headings of the two rows (the real pages are called "Ender Chest Page N")
+			if (lower.equals("backpacks")) {
+				continue; // the heading of the backpack row
 			}
 			boolean pane = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("glass_pane");
 			boolean locked = lower.contains("locked");
@@ -168,6 +167,14 @@ public final class StorageView {
 	 */
 	private static int[] numbers(List<Entry> list, boolean ender) {
 		int[] result = new int[list.size()];
+		if (ender) {
+			// the pages are in the menu in the order of their numbers; the slot of the page you have open shows a plain
+			// "Ender Chest" icon, so its position is the only thing that tells which page it is
+			for (int i = 0; i < result.length; i++) {
+				result[i] = i + 1;
+			}
+			return result;
+		}
 		Set<Integer> used = new HashSet<>();
 		for (int i = 0; i < list.size(); i++) {
 			Entry entry = list.get(i);
@@ -193,6 +200,13 @@ public final class StorageView {
 			}
 		}
 		return result;
+	}
+
+	private static final int MAX_ENDER_PAGES = 9;
+
+	private static boolean isEnderChestIcon(ItemStack stack) {
+		return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().equals("ender_chest")
+				&& clean(stack.getHoverName().getString()).trim().equalsIgnoreCase("ender chest");
 	}
 
 	/** A backpack slot that is unlocked but has no backpack in it ("Empty Backpack Slot 1"): nothing to show. */
@@ -256,16 +270,16 @@ public final class StorageView {
 		List<StorageCache.Info> packInfos = new ArrayList<>();
 		ItemStack activeIcon = null;
 		for (StorageCache.Info info : StorageCache.overview()) {
-			if (info.key().equals(activeKey)) {
-				activeIcon = info.icon();
+			if (info.key().equals(activeKey) && !info.locked()) {
+				activeIcon = info.icon(); // (an old overview can still call the open page "Locked Page")
 			}
 			if ((!info.locked() && !isEmptySlot(info.icon())) || info.key().equals(activeKey)) {
 				(info.key().startsWith("E") ? enderInfos : packInfos).add(info);
 			}
 		}
 		if (activeIcon == null) {
-			activeIcon = new ItemStack(net.minecraft.world.item.Items.CHEST);
-			activeIcon.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(title));
+			activeIcon = new ItemStack(net.minecraft.world.item.Items.ENDER_CHEST);
+			activeIcon.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(activeKey != null && activeKey.startsWith("E") ? "Ender Chest" : title));
 		}
 		boolean ender = activeKey == null || activeKey.startsWith("E");
 		Tile tile = makeTile(null, activeKey == null ? "E0" : activeKey, ender,
@@ -426,6 +440,10 @@ public final class StorageView {
 		for (Entry entry : entries(container)) {
 			(entry.kind() == Kind.ENDER ? enderEntries : entry.kind() == Kind.BACKPACK ? packEntries : controls).add(entry);
 		}
+		if (enderEntries.size() > MAX_ENDER_PAGES) {
+			// an extra icon named "Ender Chest" is the heading of the row, not a page
+			enderEntries.removeIf(entry -> isEnderChestIcon(entry.stack()));
+		}
 		ender = tilesOf(enderEntries, true);
 		packs = tilesOf(packEntries, false);
 		List<StorageCache.Info> infos = new ArrayList<>();
@@ -585,7 +603,9 @@ public final class StorageView {
 		TooltipStyle.card(graphics, x, y, x + TILE_W, y + tile.h(), hovered || tile.active(), tile.locked());
 
 		// heading: the icon of the page and its name
-		Component name = display(tile.icon());
+		Component name = tile.ender() && tile.number() > 0 && isEnderChestIcon(tile.icon())
+				? Component.literal("Ender Chest Page " + tile.number()).withColor(0x55FF55) // the page you have open is a plain chest icon
+				: display(tile.icon());
 		graphics.item(tile.icon(), x + 2, y + 1);
 		int textX = x + 22;
 		if (tile.locked()) {

@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.181
+
+### Fixed
+- Storage: Ender Chest pages are numbered by their place in the menu, so the page you have open is no longer shown as a locked page
+- Storage: the page buttons list page 1 again, also while you are on another page
+- Storage: an open page that is shown as a plain Ender Chest icon is named Ender Chest Page N
+
 ## 1.0.180
 
 ### Fixed
