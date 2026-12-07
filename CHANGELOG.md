@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.184
+
+### Fixed
+- Storage: items in your hotbar (and every other slot of a page) can be moved again while an Ender Chest page or backpack is open
+- Storage: the inventory strip stays on screen in small windows
+- Storage: the inventory below the overview also shows in smaller windows
+
 ## 1.0.183
 
 ### New

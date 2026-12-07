@@ -44,6 +44,18 @@ public abstract class StorageMenuMixin {
 		}
 	}
 
+	/**
+	 * The normal menu counts a click outside of its 176 x 222 picture as "outside the window" and then throws the item
+	 * instead of using the slot. The slots of a page are moved into the Parz window (your hotbar is below the normal
+	 * picture), so while a page is open nothing counts as outside.
+	 */
+	@Inject(method = "hasClickedOutside(DDII)Z", at = @At("HEAD"), cancellable = true)
+	private void parz$neverOutside(double mx, double my, int xo, int yo, CallbackInfoReturnable<Boolean> cir) {
+		if (StorageView.pageApplies((Screen) (Object) this)) {
+			cir.setReturnValue(false);
+		}
+	}
+
 	@Inject(method = "mouseScrolled(DDDD)Z", at = @At("HEAD"), cancellable = true)
 	private void parz$scrollStorage(double mouseX, double mouseY, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> cir) {
 		Screen screen = (Screen) (Object) this;

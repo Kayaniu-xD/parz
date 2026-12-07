@@ -330,7 +330,8 @@ public final class StorageView {
 			panelH = 2 * pad + titleH + tile.h() + 6 + buttonsH + 8 + INVENTORY_H;
 		}
 		int px = (screen.width - panelW) / 2;
-		int py = (screen.height - panelH) / 2;
+		// a window too small for the whole panel: the page and your inventory stay on screen, the title is cut off instead
+		int py = panelH > screen.height - 8 ? screen.height - 4 - panelH : (screen.height - panelH) / 2;
 
 		graphics.fill(0, 0, screen.width, screen.height, 0xD8000000); // the game behind is darkened
 		TooltipStyle.panel(graphics, px, py, px + panelW, py + panelH);
@@ -487,7 +488,7 @@ public final class StorageView {
 				playerSlots.add(slot);
 			}
 		}
-		boolean showInventory = !playerSlots.isEmpty() && screen.height >= 300;
+		boolean showInventory = !playerSlots.isEmpty() && screen.height >= 220;
 		int inventoryH = showInventory ? INVENTORY_H + 8 : 0;
 		int footerH = buttonsH + inventoryH;
 		int columns = Math.max(1, Math.min(4, (screen.width - 24 - 2 * pad - barW + TILE_GAP) / (TILE_W + TILE_GAP)));
