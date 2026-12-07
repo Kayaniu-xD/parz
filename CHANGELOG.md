@@ -2,7 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
-## 1.0.169
+## 1.0.171
+
+### New
+- **Storage window stays while a page is open**: when you open an Ender Chest page or a Backpack, the storage overview stays on screen. The real slots of that page sit in its tile, your inventory is below, and the other pages are tiles you can click to switch to them. Moving items, shift-click and the number keys work as before.
+- The overview remembers the pages and backpacks it has seen, so all of them are there while a page is open.
+
+## 1.0.170
 
 ### New
 - **Storage overview**: the `/storage` menu now shows all Ender Chest pages and all Backpacks at once, each as a small inventory with its items, in a scrollable window in the design of the Parz website. Click a page to open it, hover an item for its tooltip.

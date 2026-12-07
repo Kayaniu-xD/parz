@@ -19,7 +19,7 @@ public abstract class StoragePageMixin {
 	private void parz$storagePageBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		Screen screen = (Screen) (Object) this;
 		if (StorageView.pageApplies(screen)) {
-			net.parz.Debug.guard("storage page", () -> StorageView.drawPageBackground(screen, graphics));
+			net.parz.Debug.guard("storage page", () -> StorageView.drawPageBackground(screen, graphics, mouseX, mouseY));
 			ci.cancel();
 		}
 	}

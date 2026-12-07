@@ -32,6 +32,13 @@ final class StorageCache {
 	record Page(int rows, List<ItemStack> items) {
 	}
 
+	/** One tile of the storage overview as last seen: key ("E3"), its icon (with the name) and if it is locked. */
+	record Info(String key, ItemStack icon, boolean locked) {
+	}
+
+	private static List<Info> overview = new ArrayList<>();
+	private static final String OVERVIEW_KEY = "_overview";
+
 	private static final Pattern ENDER = Pattern.compile("^Ender Chest \\((\\d+)/\\d+\\)$");
 	private static final Pattern PACK = Pattern.compile("\\(Slot #(\\d+)\\)$");
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-storage-cache.json");
@@ -51,6 +58,45 @@ final class StorageCache {
 	static Page get(String key) {
 		ensureLoaded();
 		return PAGES.get(key);
+	}
+
+	/** The tiles of the overview as last seen (so a page can show all the others while it is open). */
+	static List<Info> overview() {
+		ensureLoaded();
+		return overview;
+	}
+
+	static void setOverview(List<Info> infos) {
+		ensureLoaded();
+		if (overview.size() == infos.size()) {
+			boolean same = true;
+			for (int i = 0; i < infos.size() && same; i++) {
+				Info a = overview.get(i);
+				Info b = infos.get(i);
+				same = a.key().equals(b.key()) && a.locked() == b.locked() && a.icon().getCount() == b.icon().getCount()
+						&& ItemStack.isSameItemSameComponents(a.icon(), b.icon());
+			}
+			if (same) {
+				return;
+			}
+		}
+		overview = new ArrayList<>(infos);
+		RegistryOps<JsonElement> ops = ops();
+		if (ops == null) {
+			return;
+		}
+		JsonArray tiles = new JsonArray();
+		for (Info info : infos) {
+			JsonObject tile = new JsonObject();
+			tile.addProperty("key", info.key());
+			tile.addProperty("locked", info.locked());
+			tile.add("icon", ItemStack.OPTIONAL_CODEC.encodeStart(ops, info.icon()).result().orElse(new JsonObject()));
+			tiles.add(tile);
+		}
+		JsonObject root = new JsonObject();
+		root.add("tiles", tiles);
+		ENCODED.put(OVERVIEW_KEY, root);
+		dirty = true;
 	}
 
 	/** The key of an open page screen from its (cleaned) title, or null. */
@@ -148,6 +194,17 @@ final class StorageCache {
 			}
 			JsonObject root = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8)).getAsJsonObject();
 			for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+				if (entry.getKey().equals(OVERVIEW_KEY)) {
+					List<Info> infos = new ArrayList<>();
+					for (JsonElement tile : entry.getValue().getAsJsonObject().getAsJsonArray("tiles")) {
+						JsonObject t = tile.getAsJsonObject();
+						infos.add(new Info(t.get("key").getAsString(), ItemStack.OPTIONAL_CODEC.parse(ops, t.get("icon")).result().orElse(ItemStack.EMPTY),
+								t.get("locked").getAsBoolean()));
+					}
+					overview = infos;
+					ENCODED.putIfAbsent(OVERVIEW_KEY, entry.getValue());
+					continue;
+				}
 				JsonObject page = entry.getValue().getAsJsonObject();
 				int rows = page.get("rows").getAsInt();
 				List<ItemStack> items = new ArrayList<>();

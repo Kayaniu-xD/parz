@@ -9,6 +9,7 @@
 		"PetsScrollMixin",
 		"StorageMenuMixin",
 		"StoragePageMixin",
+		"SlotAccessor",
 		"DragonPacketsMixin",
 		"ServerChatMixin",
 		"MinecraftAttackMixin",

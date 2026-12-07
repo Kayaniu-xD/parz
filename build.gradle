@@ -259,13 +259,13 @@ if (!mcVariant) {
 		def text = notes ?: 'A new version of Parz.'
 		if (text.length() > 3800) text = text.substring(0, 3800) + '\n…'
 		def body = [
-				content         : "${ping ? "<@&${ping}> " : ''}**Parz ${version}** is out: <${url}>".toString(),
+				content         : "${ping ? "<@&${ping}> " : ''}**Parz ${version}** is out: <https://parz-skyblock.com> · <${url}>".toString(),
 				allowed_mentions: [roles: ping ? [ping] : []],
 				embeds          : [[
 						title      : "Parz ${version}".toString(),
 						url        : url,
 						color      : 0xAA55FF,
-						description: "${text}\n\n${downloadNote(version)}\n**[Open the release on GitHub](${url})** · **[Website](https://parz-skyblock.com)**".toString(),
+						description: "${text}\n\n${downloadNote(version)}\n**[Website](https://parz-skyblock.com)** · **[Open the release on GitHub](${url})**".toString(),
 				]],
 		]
 		try {

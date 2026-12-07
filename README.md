@@ -145,13 +145,13 @@ NotEnoughUpdates (MIT license).
 All menus of Parz (`/pz`, Dashboard, `/pets`, `/pz custom`, key screen, `/storage`) use the design of the Parz website: dark purple tooltip panels with a purple gradient border, purple cards and the Minecraft colours.
 
 ### Custom storage menu (`/storage`)
-The `/storage` menu is one overview of all your storage, in the design of the Parz website (it can be switched off in the settings, `/pz` > General > Custom Storage Menu):
+The storage is one overview of everything, in the design of the Parz website (it can be switched off in the settings, `/pz` > General > Custom Storage Menu). Idea: the storage overlay of Skysoft, written from scratch.
 
 - Every Ender Chest page and every Backpack is a small inventory with its items, in a scrollable window. Locked pages are greyed out.
 - The items of a page are remembered the last time you had the page open (the server only sends them then) and are saved in the config folder (`parz-storage-cache.json`). A page you have not opened yet says so.
-- Click a page to open it, hover an item for its normal tooltip, scroll with the mouse wheel.
-- Click the search box and type: matching items get a gold frame, the rest is dimmed. Esc closes the menu as usual.
-- Inside a page or backpack the real menu stays (slots, items, clicks), only its frame uses the same look.
+- Click a page to open it. **The window stays while the page is open**: the real slots of that page sit in its tile and your inventory is below, so moving items, shift-click and the hotbar keys work as always. The other pages are tiles you can click to switch (`/enderchest N`, `/backpack N`).
+- Click the search box and type: matching items in all pages get a gold frame, the rest is dimmed. Esc closes the menu as usual.
+- Hover an item for its normal tooltip, scroll with the mouse wheel.
 
 ### Custom pets menu (`/pets`)
 The vanilla `/pets` chest menu is shown as a book (it can be switched off in the settings):

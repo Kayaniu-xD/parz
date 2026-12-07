@@ -36,14 +36,18 @@ public abstract class StorageMenuMixin {
 
 	@Inject(method = "mouseClicked(Lnet/minecraft/client/input/MouseButtonEvent;Z)Z", at = @At("HEAD"), cancellable = true)
 	private void parz$clickStorage(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-		if (StorageView.applies((Screen) (Object) this)) {
+		Screen screen = (Screen) (Object) this;
+		if (StorageView.applies(screen)) {
 			cir.setReturnValue(StorageView.click(event.x(), event.y(), event.button()));
+		} else if (StorageView.pageApplies(screen) && StorageView.pageClick(screen, event.x(), event.y(), event.button())) {
+			cir.setReturnValue(true); // not a click on one of the real slots
 		}
 	}
 
 	@Inject(method = "mouseScrolled(DDDD)Z", at = @At("HEAD"), cancellable = true)
 	private void parz$scrollStorage(double mouseX, double mouseY, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> cir) {
-		if (StorageView.applies((Screen) (Object) this)) {
+		Screen screen = (Screen) (Object) this;
+		if (StorageView.applies(screen) || StorageView.pageApplies(screen)) {
 			cir.setReturnValue(StorageView.scroll(mouseX, mouseY, scrollY));
 		}
 	}
@@ -61,7 +65,8 @@ public abstract class StorageMenuMixin {
 	/** Typing into the search box of the storage overview (it only reacts once the box is clicked). */
 	@Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
 	private void parz$keyStorage(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-		if (StorageView.applies((Screen) (Object) this) && StorageView.key(event)) {
+		Screen screen = (Screen) (Object) this;
+		if ((StorageView.applies(screen) || StorageView.pageApplies(screen)) && StorageView.key(event)) {
 			cir.setReturnValue(true);
 		}
 	}
