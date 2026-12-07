@@ -99,6 +99,31 @@ final class StorageCache {
 		dirty = true;
 	}
 
+	private static final Pattern CONTROL_NAME = Pattern.compile(
+			"(?i)^(go back|back|close|next page|previous page|prev page|page \\d+.*|search.*|sort.*|filter.*|<|>|<-|->|left|right)$");
+
+	/**
+	 * How many rows of a page are storage. Pages have different sizes (a backpack can be 1 to 5 rows, an Ender Chest page
+	 * grows with the upgrades). A menu normally ends with a row of buttons (nameless panes, Go Back, Close, arrows); if the
+	 * last row holds real items it is storage too.
+	 */
+	static int pageRows(ChestMenu menu) {
+		int rows = menu.getRowCount();
+		boolean anything = false;
+		for (int i = (rows - 1) * 9; i < rows * 9 && i < menu.slots.size(); i++) {
+			ItemStack stack = menu.slots.get(i).getItem();
+			if (stack.isEmpty()) {
+				continue;
+			}
+			anything = true;
+			String name = stack.getHoverName().getString().replaceAll("§.", "").trim();
+			if (!name.isEmpty() && !CONTROL_NAME.matcher(name).matches()) {
+				return rows; // a real item: the whole chest is storage
+			}
+		}
+		return anything && rows > 1 ? rows - 1 : rows;
+	}
+
 	/** The key of an open page screen from its (cleaned) title, or null. */
 	static String keyOf(String title) {
 		Matcher ender = ENDER.matcher(title);
@@ -125,7 +150,7 @@ final class StorageCache {
 		}
 		lastSnapshot = now;
 		String key = keyOf(title);
-		int rows = chest.getRowCount() - 1; // the last row holds the buttons of the menu
+		int rows = pageRows(chest);
 		if (key == null || rows < 1) {
 			return;
 		}

@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.176
+
+### Fixed
+- **Storage page view**: pages and backpacks have different sizes (a backpack can have 1 to 5 rows, Ender Chest pages grow with upgrades). The page now uses its real size, so items in the last row are in the page and no longer shown as buttons below it. Only real buttons (Go Back, Close, page arrows) are shown under the page.
+- **Storage page view**: the page buttons at the top are left out when the window is too small to show them with the page and your inventory.
+
 ## 1.0.175
 
 ### Improved

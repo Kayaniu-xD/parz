@@ -235,7 +235,7 @@ public final class StorageView {
 		Font font = Minecraft.getInstance().font;
 		HITS.clear();
 		currentScreen = screen;
-		int liveRows = menu.getRowCount() - 1;
+		int liveRows = StorageCache.pageRows(menu);
 		String title = clean(screen.getTitle().getString()).trim();
 		String activeKey = StorageCache.keyOf(title);
 
@@ -273,13 +273,20 @@ public final class StorageView {
 		}
 		List<Entry> controls = new ArrayList<>();
 		for (Entry entry : entries(container)) {
-			if (entry.slot().index >= liveRows * 9 && entry.slot().index < (liveRows + 1) * 9) {
-				controls.add(entry); // the bottom row of the menu: Go Back, Close, next page ...
+			if (entry.slot().index >= liveRows * 9 && entry.slot().index < menu.getRowCount() * 9) {
+				controls.add(entry); // the row of buttons below the storage rows: Go Back, Close, next page ...
 			}
 		}
 		int buttonsH = controls.isEmpty() ? 0 : 22;
 		int panelW = TILE_W + 2 * pad;
 		int panelH = 2 * pad + titleH + chipsH + tile.h() + 6 + buttonsH + 8 + INVENTORY_H;
+		if (panelH > screen.height - 8) {
+			// too small a window for the page buttons as well: the page and your inventory come first
+			chipsH = 0;
+			enderInfos.clear();
+			packInfos.clear();
+			panelH = 2 * pad + titleH + tile.h() + 6 + buttonsH + 8 + INVENTORY_H;
+		}
 		int px = (screen.width - panelW) / 2;
 		int py = (screen.height - panelH) / 2;
 
@@ -354,7 +361,7 @@ public final class StorageView {
 
 		// ---- your inventory ------------------------------------------------------------------------------------
 		int invX = px + (panelW - 9 * CELL) / 2;
-		int first = (liveRows + 1) * 9; // the slots of the player come after those of the chest
+		int first = menu.getRowCount() * 9; // the slots of the player come after those of the chest
 		List<Slot> slots = menu.slots;
 		for (int i = 0; i < 36 && first + i < slots.size(); i++) {
 			int row = i < 27 ? i / 9 : 3;
