@@ -359,8 +359,12 @@ if (!mcVariant) {
 					}
 					def sha = run(['git', 'rev-parse', 'HEAD'])[1]
 					def notes = "${changes ?: "Automatic build of Parz ${version}."}\n\n${downloadNote(version)}".toString()
+					// the notes go through a file: quotes and other characters in them break a command line argument on Windows
+					def notesFile = File.createTempFile('parz-notes', '.md')
+					notesFile.write(notes, 'UTF-8')
 					def create = run([ghExe, 'release', 'create', tag, jarFile.absolutePath] + extraJars.collect { it.absolutePath } +
-									 ['--target', sha, '--title', "Parz ${version}".toString(), '--notes', notes])
+									 ['--target', sha, '--title', "Parz ${version}".toString(), '--notes-file', notesFile.absolutePath])
+					notesFile.delete()
 					if (create[0] != 0) {
 						logger.warn("GitHub release failed: ${create[1]}")
 						return
