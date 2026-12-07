@@ -54,6 +54,8 @@ public final class StorageView {
 	private static final int MAX_QUERY = 30;
 	private static final int INVENTORY_H = 3 * CELL + 4 + CELL;
 	private static final int HIDDEN = -20000;
+	/** The empty places of the first row of a page. */
+	private static final int FIRST_ROW_EMPTY = 0xFF3B1D78;
 
 	private enum Kind { ENDER, BACKPACK, CONTROL }
 
@@ -599,7 +601,10 @@ public final class StorageView {
 				for (int c = 0; c < 9; c++) {
 					int cx = gx + c * CELL;
 					int cy = gy + r * CELL;
-					graphics.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, 0xFF0B0014);
+					// the empty places of the first row have their own colour
+					ItemStack here = tile.active() ? container.getMenu().slots.get(r * 9 + c).getItem()
+							: tile.page() == null ? ItemStack.EMPTY : tile.page().items().get(r * 9 + c);
+					graphics.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, r == 0 && here.isEmpty() ? FIRST_ROW_EMPTY : 0xFF0B0014);
 					if (tile.active()) {
 						// the real slot of the open page goes here (only while the whole cell is in the window)
 						if (cy >= viewY1 && cy + CELL - 1 <= viewY2) {
