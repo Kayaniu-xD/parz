@@ -38,7 +38,7 @@ public abstract class StorageMenuMixin {
 	private void parz$clickStorage(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
 		Screen screen = (Screen) (Object) this;
 		if (StorageView.applies(screen)) {
-			cir.setReturnValue(StorageView.click(event.x(), event.y(), event.button()));
+			cir.setReturnValue(StorageView.click(event.x(), event.y(), event.button(), event.hasShiftDown()));
 		} else if (StorageView.pageApplies(screen) && StorageView.pageClick(screen, event.x(), event.y(), event.button())) {
 			cir.setReturnValue(true); // not a click on one of the real slots
 		}

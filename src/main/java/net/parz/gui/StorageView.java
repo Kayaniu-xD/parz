@@ -479,7 +479,17 @@ public final class StorageView {
 		int barW = 8;
 		int titleH = 24;
 		int buttonsH = controls.isEmpty() ? 0 : 22;
-		int footerH = buttonsH;
+		// your inventory below the window (like the normal menu): backpacks are put into an empty backpack slot by picking
+		// them up here and clicking the slot, or with shift-click
+		List<Slot> playerSlots = new ArrayList<>();
+		for (Slot slot : container.getMenu().slots) {
+			if (slot.container instanceof Inventory) {
+				playerSlots.add(slot);
+			}
+		}
+		boolean showInventory = !playerSlots.isEmpty() && screen.height >= 300;
+		int inventoryH = showInventory ? INVENTORY_H + 8 : 0;
+		int footerH = buttonsH + inventoryH;
 		int columns = Math.max(1, Math.min(4, (screen.width - 24 - 2 * pad - barW + TILE_GAP) / (TILE_W + TILE_GAP)));
 		int innerW = columns * TILE_W + (columns - 1) * TILE_GAP;
 		int panelW = innerW + 2 * pad + barW;
@@ -570,8 +580,37 @@ public final class StorageView {
 
 		HITS.add(new Hit(sx1, sy1, sx2, sy1 + 15, button -> screen.setFocused(searchBox)));
 
-		if (!hoveredStack.isEmpty()) {
+		// ---- your inventory ------------------------------------------------------------------------------------
+		if (showInventory) {
+			int invX = px + (panelW - 9 * CELL) / 2;
+			int invY = viewY2 + buttonsH + 4;
+			TooltipStyle.rule(graphics, px + pad, px + panelW - pad, invY - 3);
+			for (int i = 0; i < playerSlots.size() && i < 36; i++) {
+				Slot slot = playerSlots.get(i);
+				int row = i < 27 ? i / 9 : 3;
+				int sx = invX + (i % 9) * CELL;
+				int sy = invY + row * CELL + (i >= 27 ? 4 : 0);
+				boolean over = mouseX >= sx && mouseX < sx + CELL - 1 && mouseY >= sy && mouseY < sy + CELL - 1;
+				graphics.fill(sx, sy, sx + CELL - 1, sy + CELL - 1, over ? TooltipStyle.CARD_HOVER : 0xFF0B0014);
+				ItemStack stack = slot.getItem();
+				if (!stack.isEmpty()) {
+					graphics.item(stack, sx, sy);
+					graphics.itemDecorations(font, stack, sx, sy);
+					if (over) {
+						hoveredStack = stack;
+					}
+				}
+				HITS.add(new Hit(sx, sy, sx + CELL - 1, sy + CELL - 1, button -> clickSlot(container, slot, button)));
+			}
+		}
+
+		if (!hoveredStack.isEmpty() && container.getMenu().getCarried().isEmpty()) {
 			graphics.setTooltipForNextFrame(font, hoveredStack, mouseX, mouseY);
+		}
+		ItemStack carried = container.getMenu().getCarried();
+		if (!carried.isEmpty()) {
+			graphics.item(carried, mouseX - 8, mouseY - 8); // the item on the cursor (the normal screen is not drawn)
+			graphics.itemDecorations(font, carried, mouseX - 8, mouseY - 8);
 		}
 		overSlotsReady = false;
 	}
@@ -738,7 +777,8 @@ public final class StorageView {
 	}
 
 	/** Left or right click in the /storage menu. Always consumed so the normal menu logic never runs. */
-	public static boolean click(double mouseX, double mouseY, int button) {
+	public static boolean click(double mouseX, double mouseY, int button, boolean shift) {
+		clickShift = shift;
 		if (currentScreen != null) {
 			currentScreen.setFocused(null); // the search box takes the focus again if it was the thing that was hit
 		}
@@ -810,6 +850,17 @@ public final class StorageView {
 		}
 		lastCommand = now;
 		client.player.connection.sendCommand(command);
+	}
+
+	private static boolean clickShift = false;
+
+	/** A click on a slot of your inventory: a normal click, or a shift-click that moves the stack (into an empty backpack slot, say). */
+	private static void clickSlot(AbstractContainerScreen<?> container, Slot slot, int mouseButton) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.gameMode != null && client.player != null) {
+			client.gameMode.handleContainerInput(container.getMenu().containerId, slot.index, mouseButton,
+					clickShift ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP, client.player);
+		}
 	}
 
 	/** Sends a click on a slot of the real menu to the server. */

@@ -2,6 +2,14 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.183
+
+### New
+- Storage: your inventory is shown below the storage overview, so you can put a backpack into an empty backpack slot (pick it up and click the slot, or shift-click it)
+
+### Fixed
+- Storage: the item on your cursor is shown in the storage overview
+
 ## 1.0.182
 
 ### Improved
