@@ -15,26 +15,43 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.parz.config.ParzConfigDefinition;
 import net.parz.skyblock.SkyBlockDetector;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The /storage menu (Ender Chest pages and Backpacks) in the design of the Parz website: dark purple tooltip panel
- * with a purple gradient border. Like the pets book it does not open a new screen: the real SkyBlock menu stays open
- * and is only drawn differently, every click is sent to the server as a normal click on the slot of the real menu.
- * The pages themselves (the chests with the items inside) are not touched, only this overview.
+ * The /storage menu as one overview of everything: every Ender Chest page and every Backpack as a small inventory with
+ * its items, in a scrollable, searchable window in the design of the Parz website (dark purple tooltip panel, purple
+ * pixel borders). Like the pets book it does not open a new screen: the real SkyBlock menu stays open and is only drawn
+ * differently, a click on a page is sent to the server as a normal click on the slot of the real menu. The items of a
+ * page are those seen the last time the page was open (see StorageCache), the server sends them only then.
+ * The inside of a page (Ender Chest (1/3), ... Backpack (Slot #2)) keeps the real menu, only its frame is redrawn.
  */
 public final class StorageView {
 	private static final Pattern TITLE = Pattern.compile("^Storage$");
 	private static final Pattern FORMATTING = Pattern.compile("§.");
+	private static final Pattern TRAILING_NUMBER = Pattern.compile("(\\d+)\\s*$");
+
+	private static final int CELL = 18;
+	private static final int TILE_W = 9 * CELL + 8;
+	private static final int HEADING_H = 18;
+	private static final int TILE_GAP = 8;
+	private static final int MAX_QUERY = 30;
 
 	private enum Kind { ENDER, BACKPACK, CONTROL }
 
 	private record Entry(Slot slot, ItemStack stack, Kind kind, boolean locked) {
+	}
+
+	/** One page or backpack of the overview. number is 1-based, h the height of the tile, page the remembered items (or null). */
+	private record Tile(Entry entry, String key, int number, StorageCache.Page page, int rows, int h) {
 	}
 
 	/** action(button) is called with the mouse button (0 left, 1 right). */
@@ -45,6 +62,12 @@ public final class StorageView {
 	}
 
 	private static final List<Hit> HITS = new ArrayList<>();
+	private static int lastContainerId = -1;
+	private static double scrollY = 0;
+	private static int maxScroll = 0;
+	private static int viewX1, viewY1, viewX2, viewY2;
+	private static String query = "";
+	private static boolean searchFocused = false;
 
 	private StorageView() {
 	}
@@ -90,6 +113,7 @@ public final class StorageView {
 	/** The frame behind the slots: dimmed game, tooltip panel, a card behind every slot. Same position as the vanilla texture. */
 	public static void drawPageBackground(Screen screen, GuiGraphicsExtractor graphics) {
 		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
+		StorageCache.snapshot(container, clean(screen.getTitle().getString()).trim());
 		int h = pageHeight(container);
 		int left = (screen.width - 176) / 2;
 		int top = (screen.height - h) / 2;
@@ -101,8 +125,7 @@ public final class StorageView {
 			TooltipStyle.card(graphics, x, y, x + 18, y + 18, false, false);
 		}
 		// a line between the chest and the inventory of the player
-		int lineY = top + h - 94 - 3;
-		TooltipStyle.rule(graphics, left, left + 176, lineY);
+		TooltipStyle.rule(graphics, left, left + 176, top + h - 94 - 3);
 	}
 
 	/** The two labels (title of the page and "Inventory") in the colours of the website. Coordinates are relative to the menu. */
@@ -150,6 +173,54 @@ public final class StorageView {
 		return list;
 	}
 
+	/**
+	 * The number of every page / backpack: from the name ("Locked Backpack Slot 9"), from the stack size (Hypixel puts the
+	 * page number there: "Ender Chest Page" x3), else the smallest number that is still free, in the order of the menu.
+	 */
+	private static int[] numbers(List<Entry> list, boolean ender) {
+		int[] result = new int[list.size()];
+		Set<Integer> used = new HashSet<>();
+		for (int i = 0; i < list.size(); i++) {
+			Entry entry = list.get(i);
+			Matcher m = TRAILING_NUMBER.matcher(clean(entry.stack().getHoverName().getString()).trim());
+			int n = -1;
+			if (m.find()) {
+				n = Integer.parseInt(m.group(1));
+			} else if (ender && entry.stack().getCount() > 1) {
+				n = entry.stack().getCount();
+			}
+			if (n > 0 && used.add(n)) {
+				result[i] = n;
+			}
+		}
+		int next = 1;
+		for (int i = 0; i < result.length; i++) {
+			if (result[i] == 0) {
+				while (used.contains(next)) {
+					next++;
+				}
+				result[i] = next;
+				used.add(next);
+			}
+		}
+		return result;
+	}
+
+	private static List<Tile> tiles(List<Entry> list, boolean ender) {
+		int[] numbers = numbers(list, ender);
+		List<Tile> tiles = new ArrayList<>();
+		for (int i = 0; i < list.size(); i++) {
+			Entry entry = list.get(i);
+			String key = (ender ? "E" : "B") + numbers[i];
+			StorageCache.Page page = entry.locked() ? null : StorageCache.get(key);
+			int rows = page != null ? page.rows() : ender ? 5 : 3;
+			int h = entry.locked() ? HEADING_H + 2 : HEADING_H + rows * CELL + 6;
+			tiles.add(new Tile(entry, key, numbers[i], page, rows, h));
+		}
+		tiles.sort(Comparator.comparingInt(Tile::number));
+		return tiles;
+	}
+
 	// ======================================================================================
 	// Rendering
 	// ======================================================================================
@@ -158,80 +229,96 @@ public final class StorageView {
 		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
 		Font font = Minecraft.getInstance().font;
 		HITS.clear();
+		int containerId = container.getMenu().containerId;
+		if (containerId != lastContainerId) {
+			lastContainerId = containerId;
+			scrollY = 0;
+			query = "";
+			searchFocused = false;
+		}
 
-		List<Entry> ender = new ArrayList<>();
-		List<Entry> backpacks = new ArrayList<>();
+		List<Entry> enderEntries = new ArrayList<>();
+		List<Entry> packEntries = new ArrayList<>();
 		List<Entry> controls = new ArrayList<>();
 		for (Entry entry : entries(container)) {
-			(entry.kind() == Kind.ENDER ? ender : entry.kind() == Kind.BACKPACK ? backpacks : controls).add(entry);
+			(entry.kind() == Kind.ENDER ? enderEntries : entry.kind() == Kind.BACKPACK ? packEntries : controls).add(entry);
 		}
+		List<Tile> ender = tiles(enderEntries, true);
+		List<Tile> packs = tiles(packEntries, false);
 
-		// ---- layout -----------------------------------------------------------------------
+		// ---- window -------------------------------------------------------------------------
 		int pad = 10;
-		int gap = 12;
-		// the cards are as wide as their longest name needs (the left column for the pages, the right two for the backpacks)
-		int leftW = 90;
-		for (Entry entry : ender) {
-			leftW = Math.max(leftW, 22 + font.width(display(entry)) + 10);
-		}
-		int rightW = 90;
-		for (Entry entry : backpacks) {
-			rightW = Math.max(rightW, 22 + font.width(display(entry)) + 10);
-		}
-		int avail = screen.width - 20 - 2 * pad - gap - 4;
-		if (leftW + 2 * rightW > avail) {
-			float scale = avail / (float) (leftW + 2 * rightW);
-			leftW = Math.max(60, (int) (leftW * scale));
-			rightW = Math.max(60, (int) (rightW * scale));
-		}
-		int rows = Math.max(1, Math.max(ender.size(), (backpacks.size() + 1) / 2));
+		int barW = 8;
 		int titleH = 24;
-		int headerH = 16;
-		int footerH = controls.isEmpty() ? 0 : 28;
-		int rowH = Math.max(17, Math.min(21, (screen.height - 20 - 2 * pad - titleH - headerH - footerH) / rows));
-		int panelW = 2 * pad + gap + leftW + 2 * rightW + 4;
-		int panelH = 2 * pad + titleH + headerH + rows * rowH + footerH;
+		int footerH = controls.isEmpty() ? 0 : 26;
+		int columns = Math.max(1, Math.min(4, (screen.width - 24 - 2 * pad - barW + TILE_GAP) / (TILE_W + TILE_GAP)));
+		int innerW = columns * TILE_W + (columns - 1) * TILE_GAP;
+		int panelW = innerW + 2 * pad + barW;
+		int panelH = Math.min(screen.height - 16, 460);
 		int px = (screen.width - panelW) / 2;
-		int py = Math.max(4, (screen.height - panelH) / 2);
+		int py = (screen.height - panelH) / 2;
+		viewX1 = px + pad;
+		viewX2 = viewX1 + innerW + barW;
+		viewY1 = py + pad + titleH;
+		viewY2 = py + panelH - pad - footerH;
+		int viewH = viewY2 - viewY1;
 
 		graphics.fill(0, 0, screen.width, screen.height, 0xA0000000);
 		TooltipStyle.panel(graphics, px, py, px + panelW, py + panelH);
 
-		// ---- title ------------------------------------------------------------------------
-		int innerX1 = px + pad;
-		int innerX2 = px + panelW - pad;
-		graphics.centeredText(font, "Storage", px + panelW / 2, py + pad + 2, TooltipStyle.GOLD);
-		TooltipStyle.rule(graphics, innerX1, innerX2, py + pad + titleH - 6);
+		// ---- title and search ----------------------------------------------------------------
+		graphics.text(font, "Storage", px + pad, py + pad + 2, TooltipStyle.GOLD, true);
+		int searchW = Math.min(130, panelW / 2);
+		int sx2 = px + panelW - pad;
+		int sx1 = sx2 - searchW;
+		int sy1 = py + pad - 1;
+		boolean searchHover = mouseX >= sx1 && mouseX < sx2 && mouseY >= sy1 && mouseY < sy1 + 15;
+		TooltipStyle.card(graphics, sx1, sy1, sx2, sy1 + 15, searchFocused || searchHover, false);
+		String shown = query.isEmpty() && !searchFocused ? "Search..." : query + (searchFocused && System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
+		graphics.text(font, font.plainSubstrByWidth(shown, searchW - 8), sx1 + 4, sy1 + 4, query.isEmpty() ? TooltipStyle.GRAY : TooltipStyle.WHITE, true);
+		TooltipStyle.rule(graphics, px + pad, px + panelW - pad, py + pad + titleH - 6);
 
-		// ---- the two columns ----------------------------------------------------------------
-		int top = py + pad + titleH;
-		int leftX = innerX1;
-		int rightX = leftX + leftW + gap;
-		drawHeader(graphics, font, "Ender Chest", TooltipStyle.LPURPLE, count(ender), ender.size(), leftX, leftX + leftW, top);
-		drawHeader(graphics, font, "Backpacks", TooltipStyle.AQUA, count(backpacks), backpacks.size(), rightX, rightX + 2 * rightW + 4, top);
-		// the thin line between the columns
-		graphics.fill(rightX - gap / 2, top, rightX - gap / 2 + 1, top + headerH + rows * rowH, 0xFF28007F);
+		// ---- where everything goes (relative to the top of the scrolled content) ---------------------
+		List<int[]> place = new ArrayList<>(); // x, y of each tile in the order ender..., packs...
+		int[] heights = new int[columns];
+		int y = 0;
+		int enderHeaderY = y;
+		y += 18;
+		y = masonry(ender, columns, y, heights, place);
+		y += 6;
+		int packHeaderY = y;
+		y += 18;
+		y = masonry(packs, columns, y, heights, place);
+		int contentH = y;
+		maxScroll = Math.max(0, contentH - viewH);
+		scrollY = Math.max(0, Math.min(maxScroll, scrollY));
+		int offsetY = viewY1 - (int) scrollY;
 
 		ItemStack hoveredStack = ItemStack.EMPTY;
-		int listTop = top + headerH;
-		for (int i = 0; i < ender.size(); i++) {
-			Entry entry = ender.get(i);
-			int y = listTop + i * rowH;
-			if (drawCard(graphics, font, container, entry, leftX, y, leftX + leftW, y + rowH - 2, mouseX, mouseY)) {
-				hoveredStack = entry.stack();
-			}
-		}
-		for (int i = 0; i < backpacks.size(); i++) {
-			Entry entry = backpacks.get(i);
-			int column = i / rows;     // the first column holds the first backpacks
-			int y = listTop + (i % rows) * rowH;
-			int x = rightX + column * (rightW + 4);
-			if (drawCard(graphics, font, container, entry, x, y, x + rightW, y + rowH - 2, mouseX, mouseY)) {
-				hoveredStack = entry.stack();
-			}
-		}
+		String lowerQuery = query.toLowerCase(Locale.ROOT).trim();
+		boolean mouseInView = mouseX >= viewX1 && mouseX < viewX1 + innerW && mouseY >= viewY1 && mouseY < viewY2;
 
-		// ---- buttons of the menu (Go Back, Close, ...) ------------------------------------------
+		graphics.enableScissor(viewX1 - 1, viewY1, viewX2, viewY2);
+		drawSection(graphics, font, "Ender Chest", TooltipStyle.LPURPLE, ender, viewX1, viewX1 + innerW, offsetY + enderHeaderY);
+		drawSection(graphics, font, "Backpacks", TooltipStyle.AQUA, packs, viewX1, viewX1 + innerW, offsetY + packHeaderY);
+		List<Tile> all = new ArrayList<>(ender);
+		all.addAll(packs);
+		for (int i = 0; i < all.size(); i++) {
+			Tile tile = all.get(i);
+			int tx = viewX1 + place.get(i)[0];
+			int ty = offsetY + place.get(i)[1];
+			if (ty + tile.h() < viewY1 || ty > viewY2) {
+				continue; // not on screen
+			}
+			ItemStack hover = drawTile(graphics, font, container, tile, tx, ty, mouseX, mouseY, mouseInView, lowerQuery);
+			if (!hover.isEmpty()) {
+				hoveredStack = hover;
+			}
+		}
+		graphics.disableScissor();
+		BookStyle.drawScrollbar(graphics, viewX2 - 3, viewY1, viewY2, viewH, scrollY, maxScroll);
+
+		// ---- buttons of the menu (Go Back, Close, ...) ---------------------------------------------
 		if (!controls.isEmpty()) {
 			int total = -6;
 			for (Entry control : controls) {
@@ -252,10 +339,118 @@ public final class StorageView {
 				bx += w + 6;
 			}
 		}
+		HITS.add(new Hit(sx1, sy1, sx2, sy1 + 15, button -> searchFocused = true));
 
 		if (!hoveredStack.isEmpty()) {
 			graphics.setTooltipForNextFrame(font, hoveredStack, mouseX, mouseY);
 		}
+	}
+
+	/** Puts the tiles into the shortest column, one after the other. Returns the y below the longest column. */
+	private static int masonry(List<Tile> tiles, int columns, int startY, int[] heights, List<int[]> place) {
+		java.util.Arrays.fill(heights, startY);
+		for (Tile tile : tiles) {
+			int column = 0;
+			for (int c = 1; c < columns; c++) {
+				if (heights[c] < heights[column]) {
+					column = c;
+				}
+			}
+			place.add(new int[]{column * (TILE_W + TILE_GAP), heights[column]});
+			heights[column] += tile.h() + TILE_GAP;
+		}
+		int end = startY;
+		for (int h : heights) {
+			end = Math.max(end, h);
+		}
+		return end;
+	}
+
+	private static void drawSection(GuiGraphicsExtractor graphics, Font font, String text, int color, List<Tile> tiles, int x1, int x2, int y) {
+		int open = 0;
+		for (Tile tile : tiles) {
+			if (!tile.entry().locked()) {
+				open++;
+			}
+		}
+		graphics.text(font, text, x1, y + 2, color, true);
+		String counter = open + "/" + tiles.size() + " unlocked";
+		graphics.text(font, counter, x2 - font.width(counter), y + 2, TooltipStyle.GRAY, true);
+		TooltipStyle.rule(graphics, x1, x2, y + 13);
+	}
+
+	/** Draws one page or backpack with its items. Returns the item the mouse is on (or the tile's own item on its heading). */
+	private static ItemStack drawTile(GuiGraphicsExtractor graphics, Font font, AbstractContainerScreen<?> container, Tile tile,
+									  int x, int y, int mouseX, int mouseY, boolean mouseInView, String lowerQuery) {
+		Entry entry = tile.entry();
+		boolean hovered = mouseInView && mouseX >= x && mouseX < x + TILE_W && mouseY >= y && mouseY < y + tile.h();
+		TooltipStyle.card(graphics, x, y, x + TILE_W, y + tile.h(), hovered, entry.locked());
+
+		// heading: the icon of the page and its name
+		Component name = display(entry);
+		graphics.item(entry.stack(), x + 2, y + 1);
+		int textX = x + 22;
+		if (entry.locked()) {
+			graphics.text(font, font.plainSubstrByWidth(clean(name.getString()).trim(), TILE_W - 26), textX, y + 5, TooltipStyle.DGRAY, true);
+		} else {
+			List<FormattedCharSequence> lines = font.split(name, TILE_W - 26);
+			if (!lines.isEmpty()) {
+				graphics.text(font, lines.getFirst(), textX, y + 5, TooltipStyle.WHITE, true);
+			}
+		}
+		boolean titleMatches = !lowerQuery.isEmpty() && clean(name.getString()).toLowerCase(Locale.ROOT).contains(lowerQuery);
+
+		ItemStack hoveredStack = ItemStack.EMPTY;
+		if (hovered && mouseY < y + HEADING_H) {
+			hoveredStack = entry.stack();
+		}
+
+		if (!entry.locked()) {
+			int gx = x + 4;
+			int gy = y + HEADING_H;
+			boolean anyMatch = false;
+			for (int r = 0; r < tile.rows(); r++) {
+				for (int c = 0; c < 9; c++) {
+					int cx = gx + c * CELL;
+					int cy = gy + r * CELL;
+					graphics.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, 0xFF0B0014);
+					ItemStack stack = tile.page() == null ? ItemStack.EMPTY : tile.page().items().get(r * 9 + c);
+					boolean match = !stack.isEmpty() && !lowerQuery.isEmpty()
+							&& clean(stack.getHoverName().getString()).toLowerCase(Locale.ROOT).contains(lowerQuery);
+					anyMatch |= match;
+					if (stack.isEmpty()) {
+						continue;
+					}
+					graphics.item(stack, cx, cy);
+					graphics.itemDecorations(font, stack, cx, cy);
+					if (!lowerQuery.isEmpty()) {
+						if (match) {
+							graphics.outline(cx, cy, CELL - 1, CELL - 1, TooltipStyle.GOLD);
+						} else if (!titleMatches) {
+							graphics.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, 0xB00B0014); // not what is searched: dimmed
+						}
+					}
+					if (hovered && mouseX >= cx && mouseX < cx + CELL - 1 && mouseY >= cy && mouseY < cy + CELL - 1) {
+						hoveredStack = stack;
+					}
+				}
+			}
+			if (tile.page() == null) {
+				graphics.centeredText(font, "Open this page once to see its items", x + TILE_W / 2, gy + tile.rows() * CELL / 2 - 4, TooltipStyle.GRAY);
+			}
+			if (!lowerQuery.isEmpty() && !anyMatch && !titleMatches) {
+				graphics.fill(x + 1, y + 1, x + TILE_W - 1, y + HEADING_H - 1, 0x80000000);
+			}
+		}
+
+		// a click anywhere on the tile (that is on screen) opens the page
+		Slot slot = entry.slot();
+		int hy1 = Math.max(y, viewY1);
+		int hy2 = Math.min(y + tile.h(), viewY2);
+		if (hy1 < hy2) {
+			HITS.add(new Hit(x, hy1, x + TILE_W, hy2, button -> click(container, slot, button)));
+		}
+		return hoveredStack;
 	}
 
 	/** The name as shown: Hypixel puts the number of the page in the stack size ("Ender Chest Page" x3 -> "... Page 3"). */
@@ -273,53 +468,13 @@ public final class StorageView {
 		return clean(entry.stack().getHoverName().getString()).trim();
 	}
 
-	private static int count(List<Entry> entries) {
-		int open = 0;
-		for (Entry entry : entries) {
-			if (!entry.locked()) {
-				open++;
-			}
-		}
-		return open;
-	}
-
-	private static void drawHeader(GuiGraphicsExtractor graphics, Font font, String text, int color, int open, int total,
-								   int x1, int x2, int y) {
-		graphics.text(font, text, x1, y + 2, color, true);
-		String counter = open + "/" + total;
-		graphics.text(font, counter, x2 - font.width(counter), y + 2, TooltipStyle.GRAY, true);
-		TooltipStyle.rule(graphics, x1, x2, y + 13);
-	}
-
-	/** Draws one page or backpack. Returns true if the mouse is on it. */
-	private static boolean drawCard(GuiGraphicsExtractor graphics, Font font, AbstractContainerScreen<?> container, Entry entry,
-									int x1, int y1, int x2, int y2, int mouseX, int mouseY) {
-		boolean hovered = mouseX >= x1 && mouseX < x2 && mouseY >= y1 && mouseY < y2;
-		TooltipStyle.card(graphics, x1, y1, x2, y2, hovered, entry.locked());
-		graphics.item(entry.stack(), x1 + 2, y1 + (y2 - y1 - 16) / 2);
-
-		int textY = y1 + (y2 - y1 - font.lineHeight) / 2 + 1;
-		int textX = x1 + 22;
-		// a name that is still too long for the card is cut, never drawn over the next one
-		List<FormattedCharSequence> lines = font.split(display(entry), Math.max(10, x2 - 4 - textX));
-		if (!lines.isEmpty()) {
-			if (entry.locked()) {
-				graphics.text(font, font.plainSubstrByWidth(clean(display(entry).getString()).trim(), Math.max(10, x2 - 4 - textX)), textX, textY, TooltipStyle.DGRAY, true);
-			} else {
-				graphics.text(font, lines.getFirst(), textX, textY, TooltipStyle.WHITE, true);
-			}
-		}
-		Slot slot = entry.slot();
-		HITS.add(new Hit(x1, y1, x2, y2, button -> click(container, slot, button)));
-		return hovered;
-	}
-
 	// ======================================================================================
 	// Input
 	// ======================================================================================
 
-	/** Left or right click on a page / backpack / button. Always consumed so the normal menu logic never runs. */
+	/** Left or right click. Always consumed so the normal menu logic never runs. */
 	public static boolean click(double mouseX, double mouseY, int button) {
+		searchFocused = false; // the search box takes the focus again if it was the thing that was hit
 		if (button == 0 || button == 1) {
 			for (int i = HITS.size() - 1; i >= 0; i--) {
 				if (HITS.get(i).contains(mouseX, mouseY)) {
@@ -332,6 +487,32 @@ public final class StorageView {
 	}
 
 	public static boolean scroll(double mouseX, double mouseY, double amount) {
+		scrollY = Math.max(0, Math.min(maxScroll, scrollY - amount * 24));
+		return true;
+	}
+
+	/** A key while the overview is open: types into the search box once it is clicked. Returns true if the key was used. */
+	public static boolean key(int key, int scancode) {
+		if (!searchFocused) {
+			return false;
+		}
+		if (key == GLFW.GLFW_KEY_ESCAPE) {
+			searchFocused = false; // the menu closes as usual
+			return false;
+		}
+		if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+			searchFocused = false;
+		} else if (key == GLFW.GLFW_KEY_BACKSPACE) {
+			if (!query.isEmpty()) {
+				query = query.substring(0, query.length() - 1);
+			}
+		} else if (query.length() < MAX_QUERY) {
+			String name = key == GLFW.GLFW_KEY_SPACE ? " " : GLFW.glfwGetKeyName(key, scancode);
+			if (name != null && name.length() == 1) {
+				query += name;
+			}
+		}
+		scrollY = 0;
 		return true;
 	}
 

@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.169
+
+### New
+- **Storage overview**: the `/storage` menu now shows all Ender Chest pages and all Backpacks at once, each as a small inventory with its items, in a scrollable window in the design of the Parz website. Click a page to open it, hover an item for its tooltip.
+- **Storage search**: click the search box in the storage overview and type to mark matching items in all pages with a gold frame.
+- The items of a page are remembered when you open it, so open each page once to fill the overview (switch the whole thing off in `/pz` > General > Custom Storage Menu).
+
 ## 1.0.168
 
 ### Improved

@@ -3,6 +3,7 @@ package net.parz.mixin;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.Slot;
 import net.parz.gui.StorageView;
@@ -54,6 +55,14 @@ public abstract class StorageMenuMixin {
 		if (StorageView.pageApplies(screen)) {
 			net.parz.Debug.guard("storage page", () -> StorageView.drawPageLabels(screen, graphics));
 			ci.cancel();
+		}
+	}
+
+	/** Typing into the search box of the storage overview (it only reacts once the box is clicked). */
+	@Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
+	private void parz$keyStorage(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+		if (StorageView.applies((Screen) (Object) this) && StorageView.key(event.key(), event.scancode())) {
+			cir.setReturnValue(true);
 		}
 	}
 }
