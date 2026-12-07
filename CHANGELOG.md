@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.178
+
+### Fixed
+- Storage: the menu headings Ender Chest and Backpacks are no longer counted as pages
+- Storage: empty backpack slots are shown as empty and no longer as a backpack you own
+- Storage: the page buttons in an opened Ender Chest or backpack only list pages you really have
+
 ## 1.0.177
 
 ### Improved

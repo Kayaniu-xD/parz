@@ -66,7 +66,7 @@ public final class StorageView {
 	 * One page or backpack. entry is the slot of the /storage menu (null while a page is open), page the remembered items
 	 * (null: never seen), active the page that is open right now (its items are the real slots of the menu).
 	 */
-	private record Tile(Entry entry, String key, boolean ender, int number, ItemStack icon, boolean locked,
+	private record Tile(Entry entry, String key, boolean ender, int number, ItemStack icon, boolean locked, boolean empty,
 						StorageCache.Page page, int rows, int h, boolean active) {
 	}
 
@@ -140,6 +140,9 @@ public final class StorageView {
 				continue; // the filler panes of the menu have no name
 			}
 			String lower = name.toLowerCase(Locale.ROOT);
+			if (lower.equals("ender chest") || lower.equals("backpacks")) {
+				continue; // the headings of the two rows of the menu, not pages
+			}
 			boolean pane = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("glass_pane");
 			boolean locked = lower.contains("locked");
 			Kind kind;
@@ -191,12 +194,18 @@ public final class StorageView {
 		return result;
 	}
 
+	/** A backpack slot that is unlocked but has no backpack in it ("Empty Backpack Slot 1"): nothing to show. */
+	private static boolean isEmptySlot(ItemStack icon) {
+		return clean(icon.getHoverName().getString()).trim().toLowerCase(Locale.ROOT).startsWith("empty");
+	}
+
 	private static Tile makeTile(Entry entry, String key, boolean ender, int number, ItemStack icon, boolean locked, String activeKey, int liveRows) {
 		boolean active = key.equals(activeKey);
-		StorageCache.Page page = locked || active ? null : StorageCache.get(key);
+		boolean empty = !locked && isEmptySlot(icon);
+		StorageCache.Page page = locked || empty || active ? null : StorageCache.get(key);
 		int rows = active ? liveRows : page != null ? page.rows() : ender ? 5 : 3;
-		int h = locked ? HEADING_H + 2 : HEADING_H + rows * CELL + 6;
-		return new Tile(entry, key, ender, number, icon, locked, page, rows, h, active);
+		int h = locked || empty ? HEADING_H + 2 : HEADING_H + rows * CELL + 6;
+		return new Tile(entry, key, ender, number, icon, locked, empty, page, rows, h, active);
 	}
 
 	/** The tiles of the /storage menu: its slots. */
@@ -249,7 +258,7 @@ public final class StorageView {
 			if (info.key().equals(activeKey)) {
 				activeIcon = info.icon();
 			}
-			if (!info.locked() || info.key().equals(activeKey)) {
+			if ((!info.locked() && !isEmptySlot(info.icon())) || info.key().equals(activeKey)) {
 				(info.key().startsWith("E") ? enderInfos : packInfos).add(info);
 			}
 		}
@@ -558,12 +567,12 @@ public final class StorageView {
 	private static void drawSection(GuiGraphicsExtractor graphics, Font font, String text, int color, List<Tile> tiles, int x1, int x2, int y) {
 		int open = 0;
 		for (Tile tile : tiles) {
-			if (!tile.locked()) {
+			if (!tile.locked() && !tile.empty()) {
 				open++;
 			}
 		}
 		graphics.text(font, text, x1, y + 2, color, true);
-		String counter = open + "/" + tiles.size() + " unlocked";
+		String counter = open + "/" + tiles.size() + " in use";
 		graphics.text(font, counter, x2 - font.width(counter), y + 2, TooltipStyle.GRAY, true);
 		TooltipStyle.rule(graphics, x1, x2, y + 13);
 	}
@@ -593,7 +602,7 @@ public final class StorageView {
 			hoveredStack = tile.icon();
 		}
 
-		if (!tile.locked()) {
+		if (!tile.locked() && !tile.empty()) {
 			int gx = x + 4;
 			int gy = y + HEADING_H;
 			boolean anyMatch = false;
