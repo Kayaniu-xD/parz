@@ -183,6 +183,121 @@ if (!mcVariant) {
 		}
 	}
 
+	// ---- release notes ---------------------------------------------------------------------------
+	// What changed is written to release-notes.md before a build. On release it moves into CHANGELOG.md under
+	// "## <version>" and becomes the description of the GitHub release and of the Discord post.
+	def changelogSection = { String version ->
+		def changelog = file('CHANGELOG.md')
+		if (!changelog.exists()) return ''
+		def m = changelog.getText('UTF-8').replace('\r\n', '\n') =~
+				/(?ms)^## ${java.util.regex.Pattern.quote(version)}[ \t]*\n(.*?)(?=^## |\z)/
+		return m.find() ? m.group(1).trim() : ''
+	}
+	def takeReleaseNotes = { String version ->
+		def have = changelogSection(version)
+		if (have) return have
+		def pending = file('release-notes.md')
+		def notes = pending.exists() ? pending.getText('UTF-8').replace('\r\n', '\n').trim() : ''
+		if (!notes) return ''
+		def changelog = file('CHANGELOG.md')
+		def old = changelog.exists() ? changelog.getText('UTF-8').replace('\r\n', '\n') : '# Changelog\n\n'
+		def first = old.indexOf('\n## ')
+		def head = first >= 0 ? old.substring(0, first + 1) : old.trim() + '\n\n'
+		def rest = first >= 0 ? old.substring(first + 1) : ''
+		changelog.write("${head}## ${version}\n\n${notes}\n\n${rest}".toString().trim() + '\n', 'UTF-8')
+		pending.write('', 'UTF-8')
+		return notes
+	}
+	def downloadNote = { String version ->
+		"**Download:** `parz-${version}-mc26.2.jar` for Minecraft 26.2, `parz-${version}-mc26.3.jar` for Minecraft 26.3.".toString()
+	}
+
+	// ---- Discord: post a new release in #mod-updates ----------------------------------------
+	// Needs parzDiscordWebhook=<webhook url> (and optional parzDiscordPing=<role id>) in the Gradle home's
+	// gradle.properties (C:/Users/<you>/.gradle/gradle.properties), never in this repository: the URL lets anybody post.
+	// Like the GitHub releases, only the posts of the newest 3 versions stay in the channel. The webhook can delete its
+	// own posts but can't list them: the message id of each version is kept in .gradle/parz-discord-posts.json.
+	def postsFile = file('.gradle/parz-discord-posts.json')
+	def deletePost = { String hook, String id ->
+		try {
+			def connection = (HttpURLConnection) new URI("${hook}/messages/${id}").toURL().openConnection()
+			connection.requestMethod = 'DELETE'
+			connection.setRequestProperty('User-Agent', 'Parz-build')
+			def code = connection.responseCode
+			return code == 204 || code == 404 // 404: deleted by hand already
+		} catch (Exception e) {
+			return false
+		}
+	}
+	def keepNewestPosts = { String hook, String version, String id ->
+		Map<String, String> posts = postsFile.exists() ? new groovy.json.JsonSlurper().parse(postsFile, 'UTF-8') as Map : [:]
+		def before = posts[version]
+		if (before && before != id && deletePost(hook, before)) {
+			logger.lifecycle("Deleted the older Discord post of ${version}")
+		}
+		posts[version] = id
+		def versions = posts.keySet().sort { a, b -> compareVersions(b, a) }
+		versions.drop(3).each { old ->
+			if (deletePost(hook, posts[old])) {
+				posts.remove(old)
+				logger.lifecycle("Deleted the Discord post of ${old} (only the newest 3 versions stay)")
+			} else {
+				logger.warn("Could not delete the Discord post of ${old}")
+			}
+		}
+		postsFile.parentFile.mkdirs()
+		postsFile.write(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(posts)), 'UTF-8')
+	}
+
+	def announceOnDiscord = { String version, String url, String notes ->
+		def hook = project.findProperty('parzDiscordWebhook')?.toString()
+		if (!hook) {
+			logger.lifecycle('Discord post skipped: no parzDiscordWebhook in the Gradle home gradle.properties')
+			return
+		}
+		def ping = project.findProperty('parzDiscordPing')?.toString()
+		def text = notes ?: 'A new version of Parz.'
+		if (text.length() > 3800) text = text.substring(0, 3800) + '\n…'
+		def body = [
+				content         : "${ping ? "<@&${ping}> " : ''}**Parz ${version}** is out: <${url}>".toString(),
+				allowed_mentions: [roles: ping ? [ping] : []],
+				embeds          : [[
+						title      : "Parz ${version}".toString(),
+						url        : url,
+						color      : 0xAA55FF,
+						description: "${text}\n\n${downloadNote(version)}\n**[Open the release on GitHub](${url})**".toString(),
+				]],
+		]
+		try {
+			def connection = (HttpURLConnection) new URI(hook + '?wait=true').toURL().openConnection()
+			connection.requestMethod = 'POST'
+			connection.doOutput = true
+			connection.setRequestProperty('Content-Type', 'application/json')
+			connection.setRequestProperty('User-Agent', 'Parz-build')
+			connection.outputStream.withWriter('UTF-8') { it << groovy.json.JsonOutput.toJson(body) }
+			def code = connection.responseCode
+			if (code >= 200 && code < 300) {
+				def id = new groovy.json.JsonSlurper().parse(connection.inputStream, 'UTF-8').id.toString()
+				logger.lifecycle("Posted Parz ${version} in the Discord channel")
+				keepNewestPosts(hook, version, id)
+			} else {
+				logger.warn("Discord post failed: ${code} ${connection.errorStream?.getText('UTF-8')}")
+			}
+		} catch (Exception e) {
+			// the message of a connection error can contain the URL: never print it
+			logger.warn("Discord post failed: ${e.class.simpleName}")
+		}
+	}
+
+	// Posts a release (again) in Discord, for example: gradlew announceRelease -PreleaseVersion=1.0.165
+	tasks.register('announceRelease') {
+		doLast {
+			def version = (project.findProperty('releaseVersion') ?: project.version).toString()
+			announceOnDiscord(version, "https://github.com/Kayaniu-xD/parz/releases/tag/v${version}".toString(),
+					changelogSection(version))
+		}
+	}
+
 	// ---- upload to GitHub -------------------------------------------------------------------
 	// After a build of a version that is not on GitHub yet: commit + push the mod files, create the release
 	// v<version> with the jar attached and delete releases older than the newest 3.
@@ -225,8 +340,10 @@ if (!mcVariant) {
 						logger.warn('GitHub upload skipped: git user.email in this repository is not the GitHub noreply address')
 						return
 					}
+					def changes = takeReleaseNotes(version)
+					if (!changes) logger.warn("No release notes for ${version}: write them to release-notes.md before the build")
 					def paths = ['src', 'server', 'README.md', 'build.gradle', 'settings.gradle', 'gradle.properties', '.gitignore',
-								 'new-key.bat'].findAll { file(it).exists() }
+								 'new-key.bat', 'CHANGELOG.md', 'release-notes.md'].findAll { file(it).exists() }
 					run(['git', 'add', '--'] + paths)
 					if (run(['git', 'diff', '--cached', '--quiet'])[0] != 0) {
 						def commit = run(['git', 'commit', '-m', "Release ${tag}".toString()])
@@ -241,7 +358,7 @@ if (!mcVariant) {
 						return
 					}
 					def sha = run(['git', 'rev-parse', 'HEAD'])[1]
-					def notes = "Automatic build of Parz ${version}.\n\nparz-${version}-mc<version>.jar = the build for that Minecraft version (26.2, 26.3)".toString()
+					def notes = "${changes ?: "Automatic build of Parz ${version}."}\n\n${downloadNote(version)}".toString()
 					def create = run([ghExe, 'release', 'create', tag, jarFile.absolutePath] + extraJars.collect { it.absolutePath } +
 									 ['--target', sha, '--title', "Parz ${version}".toString(), '--notes', notes])
 					if (create[0] != 0) {
@@ -249,6 +366,20 @@ if (!mcVariant) {
 						return
 					}
 					logger.lifecycle("Uploaded ${tag} to GitHub: ${create[1]}")
+					def url = create[1].readLines().find { it.startsWith('https://') }?.trim() ?:
+							"https://github.com/Kayaniu-xD/parz/releases/tag/${tag}".toString()
+					announceOnDiscord(version, url, changes)
+					// the website (separate folder next to this one) shows the new version, links and changelog too
+					def site = new File(projectDir.parentFile, 'Parz-website')
+					def siteSync = new File(site, 'release-sync.ps1')
+					if (siteSync.exists()) {
+						def sync = run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', siteSync.absolutePath,
+										'-Version', version, '-Changelog', file('CHANGELOG.md').absolutePath])
+						def last = sync[1].readLines().findAll { it.trim() }.takeRight(2).join(' | ')
+						logger.lifecycle(sync[0] == 0 ? "Website: ${last}" : "Website update failed (the release is fine): ${last}")
+					} else {
+						logger.lifecycle('Website update skipped: no Parz-website folder next to the mod folder')
+					}
 				}
 
 				// release exists already: add jars for other Minecraft versions that are missing on it

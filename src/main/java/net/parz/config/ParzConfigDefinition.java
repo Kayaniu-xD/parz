@@ -39,6 +39,12 @@ public final class ParzConfigDefinition {
 			"Shows the /pets menu in the Parz book design: pet list on the left, details and buttons on the right.",
 			true);
 
+	public static final Toggle STORAGE_MENU = GENERAL.toggle(
+			"general.storage_menu",
+			"Custom Storage Menu",
+			"Shows the /storage menu (Ender Chest pages and Backpacks) in the design of the Parz website: dark purple panel with a purple border. Off: the normal menu.",
+			true);
+
 	public static final Toggle NO_HURT_SHAKE = GENERAL.toggle(
 			"general.no_hurt_shake",
 			"Remove Damage Shake",

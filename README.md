@@ -141,6 +141,13 @@ A lookup sends the name of the player you asked for to skyprizm.com; nothing is 
 (see above). Pet names, textures and levels come from the item repository of
 NotEnoughUpdates (MIT license).
 
+### Custom storage menu (`/storage`)
+The `/storage` overview (Ender Chest pages and Backpacks) is drawn in the design of the Parz website: a dark purple panel with a purple gradient border and the Minecraft colours (it can be switched off in the settings, `/pz` > General > Custom Storage Menu).
+
+- Ender Chest pages on the left, Backpacks on the right, locked pages are greyed out with a red LOCKED tag, the counters show how many are unlocked.
+- Hover a page or backpack for its normal tooltip, click it to open it. Go Back / Close are buttons at the bottom.
+- The pages themselves (the chests with the items inside) stay as they are.
+
 ### Custom pets menu (`/pets`)
 The vanilla `/pets` chest menu is shown as a book (it can be switched off in the settings):
 

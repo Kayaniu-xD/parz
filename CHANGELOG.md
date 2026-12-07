@@ -1,0 +1,39 @@
+# Changelog
+
+What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
+
+## 1.0.166
+
+### New
+- **Custom Storage Menu**: the `/storage` overview (Ender Chest pages and Backpacks) is now drawn in the design of the Parz website, with a dark purple panel and a purple gradient border. Locked pages are greyed out, hover a page for its tooltip and click it to open it. Switch it on or off in `/pz` > General > Custom Storage Menu.
+
+## 1.0.165
+
+### New
+- **FPS Boost** (`/pz` → Performance, off by default): leaves out the SkyBlock clutter that slows the game down and that Sodium or EntityCulling don't recognise. Three parts, each can be switched off on its own:
+  - **Hide Damage Numbers**: the damage numbers above mobs are not drawn (hundreds of them in boss fights).
+  - **Fewer Particles**: the server's particle spam (explosions, fireworks, hit sparks, smoke, magic, hearts, portals) is dropped. Dust and flames stay, because Hypixel marks things with them.
+  - **Hide Far Holograms**: floating name and sign texts farther away than 24 blocks are not drawn.
+- Only the drawing is left out, so the boss statistics and all other features keep working.
+
+## 1.0.164
+
+### Improved
+- **Boss Fight Statistics**: DMG now also counts your beam and melee hits, not only your abilities.
+- Hypixel doesn't say whose damage number is whose, so these hits are an estimate: a number counts as yours when it appears on your line of sight right after your click. Arrows are not counted.
+- The chat message at the end of the run shows the exact ability damage and the estimate separately.
+
+## 1.0.163
+
+### New
+- **Boss Fight Statistics** (`/pz` → Dungeons): in the boss fight of a dungeon run a "Statistics" box shows your numbers in the boss fight next to the whole run, with the boss share in percent:
+  - **DMG**: your ability damage
+  - **DEF**: damage you took
+  - **HEAL**: health you regained
+- The box stays 10 seconds after the boss fight. When the run is over the numbers are written to the chat together with Hypixel's Total Damage and Ally Healing of the run.
+- Move and resize the box with `/pz hud`.
+
+## 1.0.162
+
+### Fixed
+- **Grand Royal Skin** (Crown of Avarice): the `/pz` custom menu now has all 20 colour versions of the skin instead of only one (Beach is missing: there is no picture of it).
