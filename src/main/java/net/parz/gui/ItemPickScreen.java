@@ -81,7 +81,7 @@ final class ItemPickScreen extends Screen {
 				graphics.item(stack, x + 3, y + 3);
 				if (!usable) {
 					graphics.nextStratum();
-					graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, 0xB0101218);
+					graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, 0xB00B0014);
 				}
 				if (hover) {
 					hovered = stack;

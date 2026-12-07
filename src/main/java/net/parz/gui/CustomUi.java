@@ -10,15 +10,15 @@ final class CustomUi {
 	static final int PANEL_H = 218;
 	static final int PAD = 12;
 
-	static final int PANEL = 0xF0252B3B;
-	static final int PANEL_EDGE = 0xFF5C6580;
-	static final int BOX = 0xFF3A4157;
-	static final int BOX_EDGE = 0xFF171A24;
-	static final int BUTTON = 0xFF1B1F2C;
-	static final int HOVER = 0xFF5A6280;
-	static final int SELECTED_EDGE = 0xFFE8F0FF;
+	static final int PANEL = 0xF0100010;
+	static final int PANEL_EDGE = 0xFF5000FF;
+	static final int BOX = 0xFF1C0A2C;
+	static final int BOX_EDGE = 0xFF28007F;
+	static final int BUTTON = 0xFF1C0A2C;
+	static final int HOVER = 0xFF2C1050;
+	static final int SELECTED_EDGE = 0xFFFFFF55;
 	static final int TEXT = 0xFFFFFFFF;
-	static final int TEXT_DIM = 0xFFA6ADC4;
+	static final int TEXT_DIM = 0xFFAAAAAA;
 
 	static final int ARMOR_TAB = 0;
 	static final int ITEM_TAB = 1;
@@ -30,8 +30,7 @@ final class CustomUi {
 	}
 
 	static void panel(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
-		graphics.fill(x, y, x + w, y + h, PANEL);
-		graphics.outline(x, y, w, h, PANEL_EDGE);
+		TooltipStyle.panel(graphics, x, y, x + w, y + h);
 	}
 
 	static void box(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
@@ -49,7 +48,7 @@ final class CustomUi {
 		for (int i = 0; i < TABS.length; i++) {
 			int x = px + PAD + i * (TAB_W + 4);
 			int y = py + 8;
-			graphics.fill(x, y, x + TAB_W, y + TAB_H, i == active ? 0xFF6A7088 : inside(mouseX, mouseY, x, y, TAB_W, TAB_H) ? HOVER : BOX);
+			graphics.fill(x, y, x + TAB_W, y + TAB_H, i == active ? 0xFF3A1A6A : inside(mouseX, mouseY, x, y, TAB_W, TAB_H) ? HOVER : BOX);
 			graphics.centeredText(font, TABS[i], x + TAB_W / 2, y + 4, TEXT);
 			if (i == active) {
 				graphics.fill(x + 6, y + 14, x + TAB_W - 6, y + 15, TEXT);

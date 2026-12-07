@@ -141,6 +141,9 @@ A lookup sends the name of the player you asked for to skyprizm.com; nothing is 
 (see above). Pet names, textures and levels come from the item repository of
 NotEnoughUpdates (MIT license).
 
+### Look of the menus
+All menus of Parz (`/pz`, Dashboard, `/pets`, `/pz custom`, key screen, `/storage`) use the design of the Parz website: dark purple tooltip panels with a purple gradient border, purple cards and the Minecraft colours.
+
 ### Custom storage menu (`/storage`)
 The `/storage` overview (Ender Chest pages and Backpacks) is drawn in the design of the Parz website: a dark purple panel with a purple gradient border and the Minecraft colours (it can be switched off in the settings, `/pz` > General > Custom Storage Menu).
 

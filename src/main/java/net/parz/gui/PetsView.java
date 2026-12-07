@@ -699,7 +699,7 @@ public final class PetsView {
 		graphics.text(font, label, x1, y, BookStyle.TEXT_DIM, true);
 		String number = value + " / " + total;
 		graphics.text(font, number, x2 - font.width(number), y, BookStyle.TEXT, true);
-		graphics.fill(x1, y + 11, x2, y + 15, 0xFF2A2A2A);
+		graphics.fill(x1, y + 11, x2, y + 15, 0xFF2A103F);
 		int filled = total <= 0 ? 0 : Math.round((x2 - x1) * (value / (float) total));
 		if (filled > 0) {
 			graphics.fill(x1, y + 11, x1 + filled, y + 15, color);

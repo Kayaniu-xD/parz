@@ -172,7 +172,7 @@ final class ModelPickScreen extends Screen {
 		int w = COLS * CELL;
 		int h = ROWS * CELL;
 		graphics.fill(gx - 1, gy - 1, gx + w + 1, gy + h + 1, CustomUi.BOX_EDGE);
-		graphics.fill(gx, gy, gx + w, gy + h, 0xFF11141C);
+		graphics.fill(gx, gy, gx + w, gy + h, 0xFF0B0014);
 		Choice hovered = null;
 		for (int i = 0; i < COLS * ROWS && scroll * COLS + i < shown.size(); i++) {
 			Choice choice = shown.get(scroll * COLS + i);
@@ -180,7 +180,7 @@ final class ModelPickScreen extends Screen {
 			int y = gy + (i / COLS) * CELL;
 			boolean hover = CustomUi.inside(mouseX, mouseY, x, y, CELL, CELL);
 			boolean selected = !choice.back() && Objects.equals(choice.model(), current.model()) && Objects.equals(choice.head(), current.head());
-			graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, selected ? 0xFF3E8E57 : hover ? 0xAA6C7699 : 0x55000000);
+			graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, selected ? 0xFF3E8E57 : hover ? 0xAA5000FF : 0x55000000);
 			graphics.item(icon(choice), x + 2, y + 2);
 			if (hover) {
 				hovered = choice;
@@ -191,11 +191,11 @@ final class ModelPickScreen extends Screen {
 		}
 
 		int bx = gx + w + 8;
-		graphics.fill(bx, gy, bx + BAR_W, gy + h, 0xFF11141C);
+		graphics.fill(bx, gy, bx + BAR_W, gy + h, 0xFF0B0014);
 		int max = maxScroll();
 		int thumb = max == 0 ? h : Math.max(14, h * ROWS / (max + ROWS));
 		int thumbY = max == 0 ? gy : gy + (h - thumb) * scroll / max;
-		graphics.fill(bx, thumbY, bx + BAR_W, thumbY + thumb, dragging ? CustomUi.SELECTED_EDGE : 0xFF7C86A6);
+		graphics.fill(bx, thumbY, bx + BAR_W, thumbY + thumb, dragging ? CustomUi.SELECTED_EDGE : 0xFF7A4AD0);
 
 		if (hovered != null) {
 			List<Component> tip = new ArrayList<>();

@@ -429,8 +429,7 @@ public class NameScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-		graphics.fill(px, py, px + PANEL_W, py + PANEL_H, 0xF00E0E14);
-		graphics.outline(px, py, PANEL_W, PANEL_H, 0xFF8A6A1F);
+		TooltipStyle.panel(graphics, px, py, px + PANEL_W, py + PANEL_H);
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
 		updatePreview();
 
@@ -481,8 +480,8 @@ public class NameScreen extends Screen {
 			int index = listScroll + row;
 			int ry = listY + row * ROW_H;
 			boolean hovered = mouseX >= x && mouseX < x + width && mouseY >= ry && mouseY < ry + ROW_H - 2;
-			graphics.fill(x, ry, x + width, ry + ROW_H - 2, index == selectedPreset ? 0xFF474851 : hovered ? 0xFF2D2E35 : 0xFF1B1C20);
-			graphics.outline(x, ry, width, ROW_H - 2, index == selectedPreset ? 0xFFFFFFFF : 0xFF3B3C45);
+			graphics.fill(x, ry, x + width, ry + ROW_H - 2, index == selectedPreset ? 0xFF4A1D6F : hovered ? 0xFF301348 : 0xFF1D0B2B);
+			graphics.outline(x, ry, width, ROW_H - 2, index == selectedPreset ? 0xFFFFFFFF : 0xFF3E185D);
 			graphics.text(font, presets.get(index).name, x + 6, ry + 8, 0xFFE4E4EA, true);
 			graphics.text(font, presetPreview(index), x + 130, ry + 8, 0xFFFFFFFF, true);
 			rowAreas.add(new int[]{x, ry, width, ROW_H - 2, index});
@@ -514,7 +513,7 @@ public class NameScreen extends Screen {
 			int b = Math.round((full & 255) * v);
 			graphics.fill(bx, wy + i, bx + 10, wy + i + 1, 0xFF000000 | (r << 16) | (g << 8) | b);
 		}
-		graphics.outline(bx - 1, wy - 1, 12, WHEEL + 2, 0xFF3B3C45);
+		graphics.outline(bx - 1, wy - 1, 12, WHEEL + 2, 0xFF3E185D);
 		int markY = wy + Math.round((1f - val) * (WHEEL - 1));
 		graphics.fill(bx - 3, markY, bx + 13, markY + 1, 0xFFFFFFFF);
 		// the picked color of the selected letter
@@ -542,8 +541,8 @@ public class NameScreen extends Screen {
 				cy += CELL_H + 2;
 			}
 			int rgb = i < unitColors.size() && !unitColors.get(i).isEmpty() ? BadgeFormat.parseColor(unitColors.get(i)) : base;
-			graphics.fill(cx, cy, cx + w, cy + CELL_H, 0xFF1B1C20);
-			graphics.outline(cx, cy, w, CELL_H, i == selected ? 0xFFFFFFFF : 0xFF3B3C45);
+			graphics.fill(cx, cy, cx + w, cy + CELL_H, 0xFF1D0B2B);
+			graphics.outline(cx, cy, w, CELL_H, i == selected ? 0xFFFFFFFF : 0xFF3E185D);
 			graphics.text(font, label, cx + (w - font.width(label)) / 2, cy + 4, 0xFF000000 | (rgb < 0 ? 0xFFFFFF : rgb), true);
 			cells.add(new int[]{cx, cy, w, CELL_H});
 			cx += w + 2;

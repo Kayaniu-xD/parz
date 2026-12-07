@@ -25,30 +25,30 @@ import java.util.function.Supplier;
  */
 public class ParzConfigScreen extends Screen {
 	// ---- colors (ARGB) ----------------------------------------------------------
-	private static final int COVER = 0xFF0B0B0E;
-	private static final int COVER_EDGE = 0xFF33343C;
-	private static final int COVER_TRIM = 0xFF1B1C21;
-	private static final int PAGE_OUTER = 0xFF2F3036;
-	private static final int PAGE_INNER = 0xFF1B1C20;
-	private static final int PAGE_EDGE = 0xFF45464E;
-	private static final int PAGE_STACK_A = 0xFF3B3C43;
-	private static final int PAGE_STACK_B = 0xFF222328;
-	private static final int ORNAMENT = 0xFF565761;
+	private static final int COVER = 0xFF0C0412;
+	private static final int COVER_EDGE = 0xFF361551;
+	private static final int COVER_TRIM = 0xFF1D0B2B;
+	private static final int PAGE_OUTER = 0xFF311349;
+	private static final int PAGE_INNER = 0xFF1D0B2B;
+	private static final int PAGE_EDGE = 0xFF481C6C;
+	private static final int PAGE_STACK_A = 0xFF3E185D;
+	private static final int PAGE_STACK_B = 0xFF240E36;
+	private static final int ORNAMENT = 0xFF5A2487;
 	private static final int RIBBON = 0xFF8A1F2D;
 	private static final int RIBBON_DARK = 0xFF5E1520;
 
-	private static final int PLATE = 0xFF33343A;
-	private static final int PLATE_HOVER = 0xFF3D3E45;
-	private static final int PLATE_SELECTED = 0xFF474851;
-	private static final int PLATE_BORDER = 0xFF121316;
-	private static final int PLATE_HIGHLIGHT = 0xFF4E4F58;
+	private static final int PLATE = 0xFF35154F;
+	private static final int PLATE_HOVER = 0xFF401960;
+	private static final int PLATE_SELECTED = 0xFF4A1D6F;
+	private static final int PLATE_BORDER = 0xFF13071C;
+	private static final int PLATE_HIGHLIGHT = 0xFF512079;
 
 	private static final int TEXT = 0xFFE4E4EA;
 	private static final int TEXT_DIM = 0xFF8E8F99;
 	private static final int TEXT_TITLE = 0xFFC9CAD6;
 	private static final int ACCENT = 0xFF6FD6E8;
 	private static final int TEXT_AUTHOR = 0xFFFF5555;
-	private static final int DIVIDER = 0xFF4A4B54;
+	private static final int DIVIDER = 0xFF4D1E73;
 	private static final int TOGGLE_OFF = 0xFFD83A3A;
 	private static final int TOGGLE_ON = 0xFF3FCF3F;
 
@@ -213,10 +213,10 @@ public class ParzConfigScreen extends Screen {
 		pageTitle(graphics, "Categories", leftX1, leftX2, pgY1 + 10);
 
 		// search field
-		graphics.fill(leftX1, searchY, leftX2, searchY + 16, 0xFF121316);
-		graphics.outline(leftX1, searchY, leftX2 - leftX1, 16, searchBox.isFocused() ? ACCENT : 0xFF3B3C45);
+		graphics.fill(leftX1, searchY, leftX2, searchY + 16, 0xFF13071C);
+		graphics.outline(leftX1, searchY, leftX2 - leftX1, 16, searchBox.isFocused() ? ACCENT : 0xFF3E185D);
 		if (searchBox.getValue().isEmpty() && !searchBox.isFocused()) {
-			graphics.text(font, "Search...", searchBox.getX(), searchBox.getY(), 0xFF666772, false);
+			graphics.text(font, "Search...", searchBox.getX(), searchBox.getY(), 0xFF6A2A9F, false);
 		}
 		searchBox.extractRenderState(graphics, mouseX, mouseY, delta);
 
@@ -397,7 +397,7 @@ public class ParzConfigScreen extends Screen {
 
 		int height = (by + 18 + 10) - y;
 		for (int dx = x1; dx < x2; dx += 3) {
-			graphics.fill(dx, y + height - 1, dx + 1, y + height, 0xFF3C3D45);
+			graphics.fill(dx, y + height - 1, dx + 1, y + height, 0xFF3F195E);
 		}
 		return height;
 	}
@@ -405,13 +405,13 @@ public class ParzConfigScreen extends Screen {
 	private void drawButton(GuiGraphicsExtractor graphics, int x, int y, int w, String label, boolean enabled,
 							int mouseX, int mouseY, boolean mouseInContent, Runnable action) {
 		boolean hovered = enabled && mouseInContent && isInside(mouseX, mouseY, x, y, x + w, y + 16);
-		int bg = !enabled ? 0xFF222328 : hovered ? PLATE_HOVER : PLATE;
+		int bg = !enabled ? 0xFF240E36 : hovered ? PLATE_HOVER : PLATE;
 		graphics.fill(x, y, x + w, y + 16, bg);
 		graphics.outline(x, y, w, 16, hovered ? ACCENT : PLATE_BORDER);
 		if (enabled) {
 			graphics.fill(x + 1, y + 1, x + w - 1, y + 2, PLATE_HIGHLIGHT);
 		}
-		graphics.text(font, label, x + (w - font.width(label)) / 2, y + 4, enabled ? TEXT : 0xFF5C5D66, true);
+		graphics.text(font, label, x + (w - font.width(label)) / 2, y + 4, enabled ? TEXT : 0xFF5F268E, true);
 		if (enabled) {
 			contentHits.add(new Hit(x, y, x + w, y + 16, action));
 		}
@@ -448,7 +448,7 @@ public class ParzConfigScreen extends Screen {
 
 		// dotted separator
 		for (int dx = x1; dx < x2; dx += 3) {
-			graphics.fill(dx, y + height - 1, dx + 1, y + height, 0xFF3C3D45);
+			graphics.fill(dx, y + height - 1, dx + 1, y + height, 0xFF3F195E);
 		}
 
 		contentHits.add(new Hit(x1 - 2, y, x2 + 2, y + height, toggle::flip));
@@ -463,18 +463,18 @@ public class ParzConfigScreen extends Screen {
 		}
 
 		// track
-		graphics.fill(x, y, x + w, y + h, 0xFF0C0C0E);
-		graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, hovered ? 0xFF45464E : 0xFF35363D);
+		graphics.fill(x, y, x + w, y + h, 0xFF0C0412);
+		graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, hovered ? 0xFF481C6C : 0xFF381654);
 		for (int i = 1; i < 5; i++) {
 			int sx = x + i * w / 5;
-			graphics.fill(sx, y + 2, sx + 1, y + h - 2, 0xFF222328);
+			graphics.fill(sx, y + 2, sx + 1, y + h - 2, 0xFF240E36);
 		}
 
 		// knob: red = off (left), green = on (right)
 		int knobW = 7;
 		int kx = x + Math.round((w - knobW) * toggle.animation);
 		int color = lerpColor(TOGGLE_OFF, TOGGLE_ON, toggle.animation);
-		graphics.fill(kx, y - 2, kx + knobW, y + h + 2, 0xFF0C0C0E);
+		graphics.fill(kx, y - 2, kx + knobW, y + h + 2, 0xFF0C0412);
 		graphics.fill(kx + 1, y - 1, kx + knobW - 1, y + h + 1, color);
 		graphics.fill(kx + 1, y - 1, kx + knobW - 1, y, 0x55FFFFFF);
 	}
@@ -494,9 +494,9 @@ public class ParzConfigScreen extends Screen {
 			int extra = active ? 5 : hovered ? 3 : 0;
 			int x2 = x + TAB_W + extra;
 
-			graphics.fill(x, ty, x2, ty + tabH, active ? 0xFF35363E : hovered ? 0xFF2C2D34 : 0xFF202126);
-			graphics.outline(x, ty, x2 - x, tabH, 0xFF08080A);
-			graphics.fill(x + 1, ty + 1, x2 - 1, ty + 2, active ? 0xFF50515B : 0xFF34353C);
+			graphics.fill(x, ty, x2, ty + tabH, active ? 0xFF381654 : hovered ? 0xFF2F1246 : 0xFF220D33);
+			graphics.outline(x, ty, x2 - x, tabH, 0xFF08030C);
+			graphics.fill(x + 1, ty + 1, x2 - 1, ty + 2, active ? 0xFF54217E : 0xFF371652);
 			// colored edge stripe
 			graphics.fill(x2 - 3, ty + 2, x2 - 1, ty + tabH - 2, active || hovered ? tab.accent() : dim(tab.accent()));
 
@@ -527,7 +527,7 @@ public class ParzConfigScreen extends Screen {
 				int bx2 = x - 4;
 				int bx1 = bx2 - w;
 				int by1 = ty + (tabH - 16) / 2;
-				graphics.fill(bx1, by1, bx2, by1 + 16, 0xF00B0B0E);
+				graphics.fill(bx1, by1, bx2, by1 + 16, 0xF00C0412);
 				graphics.outline(bx1, by1, w, 16, TABS.get(i).accent());
 				graphics.text(font, label, bx1 + 5, by1 + 4, TEXT, true);
 				return;
@@ -683,7 +683,7 @@ public class ParzConfigScreen extends Screen {
 
 	/** Darkens a color to roughly 55% brightness. */
 	private static int dim(int color) {
-		return lerpColor(color, 0xFF111114, 0.5f);
+		return lerpColor(color, 0xFF12071B, 0.5f);
 	}
 
 	private static int lerpColor(int from, int to, float t) {

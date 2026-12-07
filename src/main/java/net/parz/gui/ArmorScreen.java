@@ -48,15 +48,15 @@ public class ArmorScreen extends Screen {
 	private static final int BAR_W = 6;
 	private static final int SLOT = 24;
 
-	private static final int PANEL = 0xF0252B3B;
-	private static final int PANEL_EDGE = 0xFF5C6580;
-	private static final int BOX = 0xFF3A4157;
-	private static final int BOX_EDGE = 0xFF171A24;
+	private static final int PANEL = 0xF0100010;
+	private static final int PANEL_EDGE = 0xFF5000FF;
+	private static final int BOX = 0xFF1C0A2C;
+	private static final int BOX_EDGE = 0xFF28007F;
 	private static final int CELL_BG = 0x55000000;
-	private static final int CELL_HOVER = 0xAA6C7699;
+	private static final int CELL_HOVER = 0xAA5000FF;
 	private static final int CELL_SELECTED = 0xFF3E8E57;
 	private static final int TEXT = 0xFFFFFFFF;
-	private static final int TEXT_DIM = 0xFFA6ADC4;
+	private static final int TEXT_DIM = 0xFFAAAAAA;
 
 	/** The slots in the order they are shown. */
 	private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
@@ -272,8 +272,7 @@ public class ArmorScreen extends Screen {
 		sameColorButton.visible = !headSlot();
 		sameColorButton.active = !headSlot() && wearing();
 
-		graphics.fill(px, py, px + PANEL_W, py + PANEL_H, PANEL);
-		graphics.outline(px, py, PANEL_W, PANEL_H, PANEL_EDGE);
+		TooltipStyle.panel(graphics, px, py, px + PANEL_W, py + PANEL_H);
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
 
 		if (search.getValue().isEmpty()) {
@@ -318,8 +317,8 @@ public class ArmorScreen extends Screen {
 			int x = slotX(i);
 			int y = slotY();
 			boolean hover = inside(mouseX, mouseY, x, y, SLOT, SLOT);
-			graphics.fill(x, y, x + SLOT, y + SLOT, hover ? 0xFF5A6280 : BOX);
-			graphics.outline(x, y, SLOT, SLOT, i == slot ? 0xFFE8F0FF : BOX_EDGE);
+			graphics.fill(x, y, x + SLOT, y + SLOT, hover ? 0xFF2C1050 : BOX);
+			graphics.outline(x, y, SLOT, SLOT, i == slot ? 0xFFFFFF55 : BOX_EDGE);
 			graphics.item(slotIcon(i, look), x + 4, y + 4);
 			if (hover) {
 				String name = ArmorConfig.wornName(SLOTS[i]);
@@ -343,7 +342,7 @@ public class ArmorScreen extends Screen {
 		int w = COLS * CELL;
 		int h = ROWS * CELL;
 		graphics.fill(gx - 1, gy - 1, gx + w + 1, gy + h + 1, BOX_EDGE);
-		graphics.fill(gx, gy, gx + w, gy + h, 0xFF11141C);
+		graphics.fill(gx, gy, gx + w, gy + h, 0xFF0B0014);
 		if (!wearing()) {
 			graphics.centeredText(font, "You wear nothing in this slot.", gx + w / 2, gy + h / 2 - 12, TEXT);
 			graphics.centeredText(font, "Put on the piece you want to change.", gx + w / 2, gy + h / 2 + 2, TEXT_DIM);
@@ -377,12 +376,12 @@ public class ArmorScreen extends Screen {
 
 		// scroll bar
 		int bx = gx + w + 8;
-		graphics.fill(bx, gy, bx + BAR_W, gy + h, 0xFF11141C);
+		graphics.fill(bx, gy, bx + BAR_W, gy + h, 0xFF0B0014);
 		int max = maxScroll();
 		int rows = (entries.size() + COLS - 1) / COLS;
 		int thumb = max == 0 ? h : Math.max(14, h * ROWS / rows);
 		int thumbY = max == 0 ? gy : gy + (h - thumb) * scroll / max;
-		graphics.fill(bx, thumbY, bx + BAR_W, thumbY + thumb, draggingBar ? 0xFFE8F0FF : 0xFF7C86A6);
+		graphics.fill(bx, thumbY, bx + BAR_W, thumbY + thumb, draggingBar ? 0xFFFFFF55 : 0xFF7A4AD0);
 
 		if (hovered != null) {
 			graphics.setComponentTooltipForNextFrame(font, tooltipOf(hovered), mouseX, mouseY);

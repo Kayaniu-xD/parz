@@ -73,8 +73,7 @@ public class LockScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-		graphics.fill(left, top, left + WIDTH, top + HEIGHT, 0xF0202127);
-		graphics.outline(left, top, WIDTH, HEIGHT, 0xFF4A4B55);
+		TooltipStyle.panel(graphics, left, top, left + WIDTH, top + HEIGHT);
 		graphics.centeredText(font, "Parz is locked", left + WIDTH / 2, top + 10, 0xFFFFD24A);
 		graphics.centeredText(font, License.outdated() ? "The key was changed: enter the new one."
 				: "Enter your key to unlock all features.", left + WIDTH / 2, top + 26, 0xFFE0E0E0);

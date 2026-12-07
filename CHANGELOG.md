@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.167
+
+### Improved
+- **New look for every menu**: all Parz menus now use the design of the Parz website: dark purple panels with a purple gradient border, purple cards and buttons and the Minecraft colours. This covers `/pz` (settings), the Dashboard, `/pets`, `/pz custom` (Armor, Item, Name and the pickers) and the key screen.
+- The book of `/pz` and `/pets` is now one purple panel with a thin line between the two pages (no more cover, page stack and ribbon).
+
 ## 1.0.166
 
 ### New

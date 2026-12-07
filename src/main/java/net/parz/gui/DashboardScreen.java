@@ -24,17 +24,17 @@ import java.util.Locale;
  */
 public class DashboardScreen extends Screen {
 	// ---- colors (ARGB) ----------------------------------------------------------
-	private static final int PANEL_BG = 0xF0202127;
-	private static final int PANEL_BORDER = 0xFF4A4B55;
-	private static final int BOX_BG = 0xFF1A1B20;
-	private static final int BOX_BORDER_DARK = 0xFF0E0E11;
-	private static final int BOX_BORDER_LIGHT = 0xFF3B3C45;
-	private static final int CARD_BG = 0xFF3A3A42;
-	private static final int CARD_BG_HOVER = 0xFF45454E;
-	private static final int CARD_BORDER = 0xFF26262C;
-	private static final int ELEMENT_BG = 0xFF2A2B32;
-	private static final int ELEMENT_BG_HOVER = 0xFF33343C;
-	private static final int ELEMENT_BORDER = 0xFF41424C;
+	private static final int PANEL_BG = 0xF0220D33;
+	private static final int PANEL_BORDER = 0xFF4E1F75;
+	private static final int BOX_BG = 0xFF1C0B2A;
+	private static final int BOX_BORDER_DARK = 0xFF0F0616;
+	private static final int BOX_BORDER_LIGHT = 0xFF3E185D;
+	private static final int CARD_BG = 0xFF3C185A;
+	private static final int CARD_BG_HOVER = 0xFF481C6C;
+	private static final int CARD_BORDER = 0xFF28103C;
+	private static final int ELEMENT_BG = 0xFF2D1243;
+	private static final int ELEMENT_BG_HOVER = 0xFF361551;
+	private static final int ELEMENT_BORDER = 0xFF451B67;
 	private static final int TEXT = 0xFFE0E0E0;
 	private static final int TEXT_DIM = 0xFF9A9A9A;
 	private static final int TEXT_SELECTED = 0xFF55FFFF;
@@ -123,8 +123,7 @@ public class DashboardScreen extends Screen {
 		fixedHits.clear();
 		contentHits.clear();
 
-		graphics.fill(px, py, px + pw, py + ph, PANEL_BG);
-		graphics.outline(px, py, pw, ph, PANEL_BORDER);
+		TooltipStyle.panel(graphics, px, py, px + pw, py + ph);
 
 		// title
 		String title = "Parz Dashboard - " + tab;
@@ -136,7 +135,7 @@ public class DashboardScreen extends Screen {
 			int bw = 34;
 			int bx2 = px + pw - 8, bx1 = bx2 - bw, by1 = py + 4, by2 = py + 18;
 			boolean hover = isInside(mouseX, mouseY, bx1, by1, bx2, by2);
-			graphics.fill(bx1, by1, bx2, by2, hover ? 0xFF4A4B55 : 0xFF33343C);
+			graphics.fill(bx1, by1, bx2, by2, hover ? 0xFF4E1F75 : 0xFF361551);
 			graphics.outline(bx1, by1, bw, by2 - by1, BOX_BORDER_LIGHT);
 			graphics.text(font, sort.label, bx1 + (bw - font.width(sort.label)) / 2, by1 + 3, TEXT, true);
 			fixedHits.add(new Hit(bx1, by1, bx2, by2, () -> sort = Sort.values()[(sort.ordinal() + 1) % Sort.values().length]));
@@ -185,7 +184,7 @@ public class DashboardScreen extends Screen {
 			int w = font.width(t) + 12;
 			boolean selected = t.equals(tab);
 			boolean hover = isInside(mouseX, mouseY, x, y, x + w, y + 15);
-			graphics.fill(x, y, x + w, y + 15, selected ? 0xFF3B3C45 : hover ? 0xFF2E2F37 : 0xFF24252B);
+			graphics.fill(x, y, x + w, y + 15, selected ? 0xFF3E185D : hover ? 0xFF311349 : 0xFF260F39);
 			graphics.outline(x, y, w, 15, selected ? TEXT_SELECTED : BOX_BORDER_LIGHT);
 			graphics.text(font, t, x + 6, y + 4, selected ? TEXT_SELECTED : TEXT, true);
 			fixedHits.add(new Hit(x, y, x + w, y + 15, () -> switchTab(t)));
@@ -388,8 +387,8 @@ public class DashboardScreen extends Screen {
 	}
 
 	private void bar(GuiGraphicsExtractor graphics, int x, int y, int w, float progress, int color) {
-		graphics.fill(x, y, x + w, y + 6, 0xFF1A1A1E);
-		graphics.fill(x + 1, y + 1, x + w - 1, y + 5, 0xFF2C2C32);
+		graphics.fill(x, y, x + w, y + 6, 0xFF1B0A28);
+		graphics.fill(x + 1, y + 1, x + w - 1, y + 5, 0xFF2E1245);
 		int filled = Math.round((w - 2) * Math.max(0f, Math.min(1f, progress)));
 		if (filled > 0) {
 			graphics.fill(x + 1, y + 1, x + 1 + filled, y + 5, color);
@@ -497,7 +496,7 @@ public class DashboardScreen extends Screen {
 		int trackH = bottom - top;
 		int thumbH = Math.max(12, trackH * viewH / (viewH + maxScroll));
 		int thumbY = top + (int) ((trackH - thumbH) * (scroll / maxScroll));
-		graphics.fill(x, top, x + 2, bottom, 0xFF2A2A2A);
+		graphics.fill(x, top, x + 2, bottom, 0xFF2A103F);
 		graphics.fill(x, thumbY, x + 2, thumbY + thumbH, 0xFF8A8A8A);
 	}
 

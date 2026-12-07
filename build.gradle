@@ -265,7 +265,7 @@ if (!mcVariant) {
 						title      : "Parz ${version}".toString(),
 						url        : url,
 						color      : 0xAA55FF,
-						description: "${text}\n\n${downloadNote(version)}\n**[Open the release on GitHub](${url})**".toString(),
+						description: "${text}\n\n${downloadNote(version)}\n**[Open the release on GitHub](${url})** · **[Website](https://parz-skyblock.com)**".toString(),
 				]],
 		]
 		try {
