@@ -209,44 +209,171 @@ public final class StorageView {
 		return tiles;
 	}
 
-	/** The tiles while a page is open: the overview as it was last seen (and the page that is open, if it was never seen). */
-	private static List<Tile> tilesOfMemory(boolean ender, String activeKey, int liveRows, ItemStack activeIcon) {
-		List<Tile> tiles = new ArrayList<>();
-		boolean seenActive = false;
-		for (StorageCache.Info info : StorageCache.overview()) {
-			if (info.key().startsWith(ender ? "E" : "B")) {
-				seenActive |= info.key().equals(activeKey);
-				tiles.add(makeTile(null, info.key(), ender, Integer.parseInt(info.key().substring(1)), info.icon(), info.locked(), activeKey, liveRows));
-			}
-		}
-		if (!seenActive && activeKey != null && activeKey.startsWith(ender ? "E" : "B")) {
-			tiles.add(makeTile(null, activeKey, ender, Integer.parseInt(activeKey.substring(1)), activeIcon, false, activeKey, liveRows));
-		}
-		tiles.sort(Comparator.comparingInt(Tile::number));
-		return tiles;
-	}
-
 	// ======================================================================================
 	// Rendering
 	// ======================================================================================
 
 	/** The /storage menu. */
 	public static void render(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		draw(screen, graphics, mouseX, mouseY, false);
+		draw(screen, graphics, mouseX, mouseY);
 	}
 
 	/** An open page: everything behind the slots (the slots themselves are drawn by the real menu on top). */
 	public static void drawPageBackground(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
 		StorageCache.snapshot(container, clean(screen.getTitle().getString()).trim());
-		draw(screen, graphics, mouseX, mouseY, true);
+		drawPage(screen, graphics, mouseX, mouseY);
+	}
+
+	/**
+	 * An open page, in the middle of the screen on a darkened game: the title, small buttons to jump to the other pages and
+	 * backpacks, the page as one tile (its slots are the real ones of the menu), the buttons of the menu and your inventory.
+	 */
+	private static void drawPage(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
+		ChestMenu menu = (ChestMenu) container.getMenu();
+		Font font = Minecraft.getInstance().font;
+		HITS.clear();
+		currentScreen = screen;
+		int liveRows = menu.getRowCount() - 1;
+		String title = clean(screen.getTitle().getString()).trim();
+		String activeKey = StorageCache.keyOf(title);
+
+		// the other pages: from the overview as it was last seen
+		List<StorageCache.Info> enderInfos = new ArrayList<>();
+		List<StorageCache.Info> packInfos = new ArrayList<>();
+		ItemStack activeIcon = null;
+		for (StorageCache.Info info : StorageCache.overview()) {
+			if (info.key().equals(activeKey)) {
+				activeIcon = info.icon();
+			}
+			if (!info.locked() || info.key().equals(activeKey)) {
+				(info.key().startsWith("E") ? enderInfos : packInfos).add(info);
+			}
+		}
+		if (activeIcon == null) {
+			activeIcon = new ItemStack(net.minecraft.world.item.Items.CHEST);
+			activeIcon.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(title));
+		}
+		boolean ender = activeKey == null || activeKey.startsWith("E");
+		Tile tile = makeTile(null, activeKey == null ? "E0" : activeKey, ender,
+				activeKey == null ? 0 : Integer.parseInt(activeKey.substring(1)), activeIcon, false, activeKey, liveRows);
+
+		// ---- sizes ---------------------------------------------------------------------------------
+		int pad = 10;
+		int titleH = 24;
+		int chipW = 17;
+		int chipH = 14;
+		int perRow = Math.max(1, TILE_W / (chipW + 2));
+		int chipsH = 0;
+		for (List<StorageCache.Info> group : List.of(enderInfos, packInfos)) {
+			if (group.size() > 1) {
+				chipsH += 12 + ((group.size() + perRow - 1) / perRow) * (chipH + 2) + 2;
+			}
+		}
+		List<Entry> controls = new ArrayList<>();
+		for (Entry entry : entries(container)) {
+			if (entry.slot().index >= liveRows * 9 && entry.slot().index < (liveRows + 1) * 9) {
+				controls.add(entry); // the bottom row of the menu: Go Back, Close, next page ...
+			}
+		}
+		int buttonsH = controls.isEmpty() ? 0 : 22;
+		int panelW = TILE_W + 2 * pad;
+		int panelH = 2 * pad + titleH + chipsH + tile.h() + 6 + buttonsH + 8 + INVENTORY_H;
+		int px = (screen.width - panelW) / 2;
+		int py = (screen.height - panelH) / 2;
+
+		graphics.fill(0, 0, screen.width, screen.height, 0xD8000000); // the game behind is darkened
+		TooltipStyle.panel(graphics, px, py, px + panelW, py + panelH);
+		graphics.text(font, font.plainSubstrByWidth(title, panelW - 2 * pad), px + pad, py + pad + 2, TooltipStyle.GOLD, true);
+		TooltipStyle.rule(graphics, px + pad, px + panelW - pad, py + pad + titleH - 6);
+
+		// ---- jump to another page -------------------------------------------------------------------
+		int y = py + pad + titleH;
+		boolean carrying = !menu.getCarried().isEmpty();
+		for (int g = 0; g < 2; g++) {
+			List<StorageCache.Info> group = g == 0 ? enderInfos : packInfos;
+			if (group.size() <= 1) {
+				continue;
+			}
+			graphics.text(font, g == 0 ? "Ender Chest" : "Backpacks", px + pad, y + 2, g == 0 ? TooltipStyle.LPURPLE : TooltipStyle.AQUA, true);
+			y += 12;
+			for (int i = 0; i < group.size(); i++) {
+				StorageCache.Info info = group.get(i);
+				int cx = px + pad + (i % perRow) * (chipW + 2);
+				int cy = y + (i / perRow) * (chipH + 2);
+				boolean active = info.key().equals(activeKey);
+				boolean hovered = mouseX >= cx && mouseX < cx + chipW && mouseY >= cy && mouseY < cy + chipH;
+				TooltipStyle.card(graphics, cx, cy, cx + chipW, cy + chipH, hovered || active, false);
+				graphics.centeredText(font, info.key().substring(1), cx + chipW / 2, cy + 3, active ? TooltipStyle.YELLOW : TooltipStyle.WHITE);
+				if (!active) {
+					String command = (g == 0 ? "enderchest " : "backpack ") + info.key().substring(1);
+					HITS.add(new Hit(cx, cy, cx + chipW, cy + chipH, button -> {
+						if (!carrying) {
+							sendCommand(command); // with an item on the cursor a click must not leave the page
+						}
+					}));
+				}
+			}
+			y += ((group.size() + perRow - 1) / perRow) * (chipH + 2) + 2;
+		}
+
+		// ---- the slots of the real menu: hidden unless they are in the tile / the inventory below ------------------
+		int leftPos = (screen.width - 176) / 2;
+		int topPos = (screen.height - (114 + menu.getRowCount() * 18)) / 2;
+		for (Slot slot : menu.slots) {
+			place(slot, HIDDEN, HIDDEN, leftPos, topPos);
+		}
+		viewY1 = py;
+		viewY2 = py + panelH;
+		drawTile(graphics, font, container, tile, px + pad, y, mouseX, mouseY, false, "", leftPos, topPos);
+		y += tile.h() + 6;
+
+		// ---- buttons of the menu ----------------------------------------------------------------------------------
+		ItemStack hoveredStack = ItemStack.EMPTY;
+		if (!controls.isEmpty()) {
+			int total = -6;
+			for (Entry control : controls) {
+				total += font.width(label(control)) + 16 + 6;
+			}
+			int bx = px + (panelW - total) / 2;
+			for (Entry control : controls) {
+				int w = font.width(label(control)) + 16;
+				boolean hovered = mouseX >= bx && mouseX < bx + w && mouseY >= y && mouseY < y + 16;
+				TooltipStyle.card(graphics, bx, y, bx + w, y + 16, hovered, false);
+				graphics.centeredText(font, label(control), bx + w / 2, y + 4, hovered ? TooltipStyle.YELLOW : TooltipStyle.WHITE);
+				Slot slot = control.slot();
+				HITS.add(new Hit(bx, y, bx + w, y + 16, button -> click(container, slot, button)));
+				if (hovered) {
+					hoveredStack = control.stack();
+				}
+				bx += w + 6;
+			}
+		}
+		y += buttonsH + 8;
+
+		// ---- your inventory ------------------------------------------------------------------------------------
+		int invX = px + (panelW - 9 * CELL) / 2;
+		int first = (liveRows + 1) * 9; // the slots of the player come after those of the chest
+		List<Slot> slots = menu.slots;
+		for (int i = 0; i < 36 && first + i < slots.size(); i++) {
+			int row = i < 27 ? i / 9 : 3;
+			int sx = invX + (i % 9) * CELL;
+			int sy = y + row * CELL + (i >= 27 ? 4 : 0);
+			graphics.fill(sx, sy, sx + CELL - 1, sy + CELL - 1, 0xFF0B0014);
+			place(slots.get(first + i), sx, sy, leftPos, topPos);
+		}
+		if (!hoveredStack.isEmpty()) {
+			graphics.setTooltipForNextFrame(font, hoveredStack, mouseX, mouseY);
+		}
+		overSlotsReady = true;
 	}
 
 	/** The real menu draws its labels where its own texture was: not any more. */
 	public static void drawPageLabels(Screen screen, GuiGraphicsExtractor graphics) {
 	}
 
-	private static void draw(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean pageMode) {
+	private static void draw(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
 		Font font = Minecraft.getInstance().font;
 		long now = System.currentTimeMillis();
@@ -274,49 +401,33 @@ public final class StorageView {
 		List<Tile> ender;
 		List<Tile> packs;
 		List<Entry> controls = new ArrayList<>();
-		String activeKey = null;
-		int liveRows = 0;
-		if (!pageMode) {
-			List<Entry> enderEntries = new ArrayList<>();
-			List<Entry> packEntries = new ArrayList<>();
-			for (Entry entry : entries(container)) {
-				(entry.kind() == Kind.ENDER ? enderEntries : entry.kind() == Kind.BACKPACK ? packEntries : controls).add(entry);
-			}
-			ender = tilesOf(enderEntries, true);
-			packs = tilesOf(packEntries, false);
-			List<StorageCache.Info> infos = new ArrayList<>();
-			for (Tile tile : ender) {
-				infos.add(new StorageCache.Info(tile.key(), tile.icon().copy(), tile.locked()));
-			}
-			for (Tile tile : packs) {
-				infos.add(new StorageCache.Info(tile.key(), tile.icon().copy(), tile.locked()));
-			}
-			StorageCache.setOverview(infos);
-		} else {
-			ChestMenu menu = (ChestMenu) container.getMenu();
-			liveRows = menu.getRowCount() - 1;
-			activeKey = StorageCache.keyOf(clean(screen.getTitle().getString()).trim());
-			ItemStack activeIcon = new ItemStack(net.minecraft.world.item.Items.CHEST);
-			ender = tilesOfMemory(true, activeKey, liveRows, activeIcon);
-			packs = tilesOfMemory(false, activeKey, liveRows, activeIcon);
-			for (Entry entry : entries(container)) {
-				// the buttons of the page are the bottom row of the menu
-				if (entry.slot().index >= liveRows * 9 && entry.slot().index < (liveRows + 1) * 9) {
-					controls.add(entry);
-				}
-			}
+
+		List<Entry> enderEntries = new ArrayList<>();
+		List<Entry> packEntries = new ArrayList<>();
+		for (Entry entry : entries(container)) {
+			(entry.kind() == Kind.ENDER ? enderEntries : entry.kind() == Kind.BACKPACK ? packEntries : controls).add(entry);
 		}
+		ender = tilesOf(enderEntries, true);
+		packs = tilesOf(packEntries, false);
+		List<StorageCache.Info> infos = new ArrayList<>();
+		for (Tile tile : ender) {
+			infos.add(new StorageCache.Info(tile.key(), tile.icon().copy(), tile.locked()));
+		}
+		for (Tile tile : packs) {
+			infos.add(new StorageCache.Info(tile.key(), tile.icon().copy(), tile.locked()));
+		}
+		StorageCache.setOverview(infos);
 
 		// ---- window ----------------------------------------------------------------------------
 		int pad = 10;
 		int barW = 8;
 		int titleH = 24;
 		int buttonsH = controls.isEmpty() ? 0 : 22;
-		int footerH = buttonsH + (pageMode ? 8 + INVENTORY_H : 0);
+		int footerH = buttonsH;
 		int columns = Math.max(1, Math.min(4, (screen.width - 24 - 2 * pad - barW + TILE_GAP) / (TILE_W + TILE_GAP)));
 		int innerW = columns * TILE_W + (columns - 1) * TILE_GAP;
 		int panelW = innerW + 2 * pad + barW;
-		int panelH = Math.min(screen.height - 16, pageMode ? 520 : 460);
+		int panelH = Math.min(screen.height - 16, 460);
 		int px = (screen.width - panelW) / 2;
 		int py = (screen.height - panelH) / 2;
 		viewX1 = px + pad;
@@ -329,7 +440,7 @@ public final class StorageView {
 		TooltipStyle.panel(graphics, px, py, px + panelW, py + panelH);
 
 		// ---- title and search ---------------------------------------------------------------------
-		graphics.text(font, pageMode ? "Storage  " + clean(screen.getTitle().getString()).trim() : "Storage", px + pad, py + pad + 2, TooltipStyle.GOLD, true);
+		graphics.text(font, "Storage", px + pad, py + pad + 2, TooltipStyle.GOLD, true);
 		int searchW = Math.min(130, panelW / 3);
 		int sx2 = px + panelW - pad;
 		int sx1 = sx2 - searchW;
@@ -355,29 +466,8 @@ public final class StorageView {
 		maxScroll = Math.max(0, contentH - viewH);
 		List<Tile> all = new ArrayList<>(ender);
 		all.addAll(packs);
-		if (pageMode && newScreen) {
-			// bring the open page into view
-			for (int i = 0; i < all.size(); i++) {
-				if (all.get(i).active()) {
-					int top = place.get(i)[1];
-					int bottom = top + all.get(i).h();
-					if (top < scrollY || bottom > scrollY + viewH) {
-						scrollY = Math.max(0, top - 4);
-					}
-				}
-			}
-		}
 		scrollY = Math.max(0, Math.min(maxScroll, scrollY));
 		int offsetY = viewY1 - (int) scrollY;
-
-		// the slots of the real menu: hidden unless they are in a tile / the inventory below
-		int leftPos = (screen.width - 176) / 2;
-		int topPos = pageMode ? (screen.height - (114 + (liveRows + 1) * 18)) / 2 : 0;
-		if (pageMode) {
-			for (Slot slot : container.getMenu().slots) {
-				place(slot, HIDDEN, HIDDEN, leftPos, topPos);
-			}
-		}
 
 		ItemStack hoveredStack = ItemStack.EMPTY;
 		boolean mouseInView = mouseX >= viewX1 && mouseX < viewX1 + innerW && mouseY >= viewY1 && mouseY < viewY2;
@@ -392,7 +482,7 @@ public final class StorageView {
 			if (ty + tile.h() < viewY1 || ty > viewY2) {
 				continue; // not on screen
 			}
-			ItemStack hover = drawTile(graphics, font, container, tile, tx, ty, mouseX, mouseY, mouseInView, lowerQuery, leftPos, topPos);
+			ItemStack hover = drawTile(graphics, font, container, tile, tx, ty, mouseX, mouseY, mouseInView, lowerQuery, 0, 0);
 			if (!hover.isEmpty()) {
 				hoveredStack = hover;
 			}
@@ -422,27 +512,12 @@ public final class StorageView {
 			}
 		}
 
-		// ---- your inventory (while a page is open) -------------------------------------------------------
-		if (pageMode) {
-			int invX = px + (panelW - 9 * CELL) / 2;
-			int invY = py + panelH - pad - INVENTORY_H;
-			int first = (liveRows + 1) * 9; // the slots of the player come after those of the chest
-			List<Slot> slots = container.getMenu().slots;
-			for (int i = 0; i < 36 && first + i < slots.size(); i++) {
-				int column = i % 9;
-				int row = i < 27 ? i / 9 : 3;
-				int sx = invX + column * CELL;
-				int sy = invY + row * CELL + (i >= 27 ? 4 : 0);
-				graphics.fill(sx, sy, sx + CELL - 1, sy + CELL - 1, 0xFF0B0014);
-				place(slots.get(first + i), sx, sy, leftPos, topPos);
-			}
-		}
 		HITS.add(new Hit(sx1, sy1, sx2, sy1 + 15, button -> screen.setFocused(searchBox)));
 
 		if (!hoveredStack.isEmpty()) {
 			graphics.setTooltipForNextFrame(font, hoveredStack, mouseX, mouseY);
 		}
-		overSlotsReady = pageMode;
+		overSlotsReady = false;
 	}
 
 	/** Moves a slot of the real menu to this place of the screen (leftPos / topPos are where the menu thinks it is). */

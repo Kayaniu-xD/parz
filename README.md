@@ -149,7 +149,7 @@ The storage is one overview of everything, in the design of the Parz website (it
 
 - Every Ender Chest page and every Backpack is a small inventory with its items, in a scrollable window. Locked pages are greyed out.
 - The items of a page are remembered the last time you had the page open (the server only sends them then) and are saved in the config folder (`parz-storage-cache.json`). A page you have not opened yet says so.
-- Click a page to open it. **The window stays while the page is open**: the real slots of that page sit in its tile and your inventory is below, so moving items, shift-click and the hotbar keys work as always. The other pages are tiles you can click to switch (`/enderchest N`, `/backpack N`).
+- Click a page to open it. An open page is shown in the middle of the screen on a darkened game: its items as one tile with the real slots (moving items, shift-click and the hotbar keys work as always), your inventory below, and small number buttons to jump to the other pages and backpacks (`/enderchest N`, `/backpack N`).
 - Click the search box and type: matching items in all pages get a gold frame, the rest is dimmed. Esc closes the menu as usual.
 - Hover an item for its normal tooltip, scroll with the mouse wheel.
 

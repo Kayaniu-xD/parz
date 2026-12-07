@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.175
+
+### Improved
+- **Storage page view**: an open Ender Chest page or Backpack is now shown in the middle of the screen as one page (title, the page with its items, your inventory below) on a darker background. Small number buttons at the top jump to the other pages and backpacks. Moving items, shift-click and the number keys work as before.
+
 ## 1.0.174
 
 ### Improved
