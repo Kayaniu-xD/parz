@@ -61,7 +61,7 @@ public abstract class StorageMenuMixin {
 	/** Typing into the search box of the storage overview (it only reacts once the box is clicked). */
 	@Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At("HEAD"), cancellable = true)
 	private void parz$keyStorage(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-		if (StorageView.applies((Screen) (Object) this) && StorageView.key(event.key(), event.scancode())) {
+		if (StorageView.applies((Screen) (Object) this) && StorageView.key(event)) {
 			cir.setReturnValue(true);
 		}
 	}

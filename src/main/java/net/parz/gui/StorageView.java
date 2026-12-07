@@ -2,6 +2,8 @@ package net.parz.gui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -15,7 +17,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.parz.config.ParzConfigDefinition;
 import net.parz.skyblock.SkyBlockDetector;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -66,8 +67,9 @@ public final class StorageView {
 	private static double scrollY = 0;
 	private static int maxScroll = 0;
 	private static int viewX1, viewY1, viewX2, viewY2;
-	private static String query = "";
-	private static boolean searchFocused = false;
+	/** The search box. It is not a widget of the screen (the menu draws itself); it only keeps the text, and the screen's focus sends the typed letters to it. */
+	private static EditBox searchBox;
+	private static Screen currentScreen;
 
 	private StorageView() {
 	}
@@ -229,13 +231,21 @@ public final class StorageView {
 		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
 		Font font = Minecraft.getInstance().font;
 		HITS.clear();
+		currentScreen = screen;
+		if (searchBox == null) {
+			searchBox = new EditBox(font, 0, 0, 100, 14, Component.literal("Search"));
+			searchBox.setMaxLength(MAX_QUERY);
+			searchBox.setResponder(text -> scrollY = 0);
+		}
 		int containerId = container.getMenu().containerId;
 		if (containerId != lastContainerId) {
 			lastContainerId = containerId;
 			scrollY = 0;
-			query = "";
-			searchFocused = false;
+			searchBox.setValue("");
+			screen.setFocused(null);
 		}
+		String query = searchBox.getValue();
+		boolean searchFocused = searchBox.isFocused();
 
 		List<Entry> enderEntries = new ArrayList<>();
 		List<Entry> packEntries = new ArrayList<>();
@@ -339,7 +349,7 @@ public final class StorageView {
 				bx += w + 6;
 			}
 		}
-		HITS.add(new Hit(sx1, sy1, sx2, sy1 + 15, button -> searchFocused = true));
+		HITS.add(new Hit(sx1, sy1, sx2, sy1 + 15, button -> screen.setFocused(searchBox)));
 
 		if (!hoveredStack.isEmpty()) {
 			graphics.setTooltipForNextFrame(font, hoveredStack, mouseX, mouseY);
@@ -474,7 +484,9 @@ public final class StorageView {
 
 	/** Left or right click. Always consumed so the normal menu logic never runs. */
 	public static boolean click(double mouseX, double mouseY, int button) {
-		searchFocused = false; // the search box takes the focus again if it was the thing that was hit
+		if (currentScreen != null) {
+			currentScreen.setFocused(null); // the search box takes the focus again if it was the thing that was hit
+		}
 		if (button == 0 || button == 1) {
 			for (int i = HITS.size() - 1; i >= 0; i--) {
 				if (HITS.get(i).contains(mouseX, mouseY)) {
@@ -491,28 +503,17 @@ public final class StorageView {
 		return true;
 	}
 
-	/** A key while the overview is open: types into the search box once it is clicked. Returns true if the key was used. */
-	public static boolean key(int key, int scancode) {
-		if (!searchFocused) {
-			return false;
+	/** A key while the overview is open: goes to the search box once it is clicked. Returns true if the key was used. */
+	public static boolean key(KeyEvent event) {
+		if (searchBox == null || !searchBox.isFocused() || event.isEscape()) {
+			return false; // Esc closes the menu as usual
 		}
-		if (key == GLFW.GLFW_KEY_ESCAPE) {
-			searchFocused = false; // the menu closes as usual
-			return false;
+		if (event.isConfirmation()) {
+			currentScreen.setFocused(null);
+			return true;
 		}
-		if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-			searchFocused = false;
-		} else if (key == GLFW.GLFW_KEY_BACKSPACE) {
-			if (!query.isEmpty()) {
-				query = query.substring(0, query.length() - 1);
-			}
-		} else if (query.length() < MAX_QUERY) {
-			String name = key == GLFW.GLFW_KEY_SPACE ? " " : GLFW.glfwGetKeyName(key, scancode);
-			if (name != null && name.length() == 1) {
-				query += name;
-			}
-		}
-		scrollY = 0;
+		// the letters themselves arrive as typed characters; this is for backspace, arrows, copy and paste
+		searchBox.keyPressed(event);
 		return true;
 	}
 
