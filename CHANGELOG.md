@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.168
+
+### Improved
+- **Custom Storage Menu**: the names in the `/storage` overview no longer overlap. The cards are as wide as their names, long names are cut, and the page number shows ("Ender Chest Page 3").
+- **Custom Storage Menu**: the inside of an Ender Chest page or a backpack now has the Parz look too (purple panel, a card behind every slot, light title). Slots, items and clicks work exactly as before. Switch it on or off in `/pz` > General > Custom Storage Menu.
+
 ## 1.0.167
 
 ### Improved

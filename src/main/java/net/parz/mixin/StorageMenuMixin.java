@@ -46,4 +46,14 @@ public abstract class StorageMenuMixin {
 			cir.setReturnValue(StorageView.scroll(mouseX, mouseY, scrollY));
 		}
 	}
+
+	/** The labels of a storage page (title, "Inventory") are drawn in light colours: the vanilla grey is not readable on the panel. */
+	@Inject(method = "extractLabels(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V", at = @At("HEAD"), cancellable = true)
+	private void parz$storageLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+		Screen screen = (Screen) (Object) this;
+		if (StorageView.pageApplies(screen)) {
+			net.parz.Debug.guard("storage page", () -> StorageView.drawPageLabels(screen, graphics));
+			ci.cancel();
+		}
+	}
 }

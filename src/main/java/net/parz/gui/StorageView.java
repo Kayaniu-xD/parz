@@ -9,6 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -67,6 +68,52 @@ public final class StorageView {
 	}
 
 	// ======================================================================================
+	// The pages themselves (Ender Chest (1/3), ... Backpack (Slot #2)): only the frame is redrawn, the slots, the items,
+	// the tooltips and all clicks stay the ones of the real menu, so moving items works exactly as before.
+	// ======================================================================================
+
+	private static final Pattern PAGE_TITLE = Pattern.compile("^(Ender Chest \\(\\d+/\\d+\\)|.*\\(Slot #\\d+\\))$");
+
+	/** True if this screen is the inside of an Ender Chest page or a backpack. */
+	public static boolean pageApplies(Screen screen) {
+		return screen instanceof AbstractContainerScreen<?> container
+				&& container.getMenu() instanceof ChestMenu
+				&& ParzConfigDefinition.STORAGE_MENU.isEnabled()
+				&& SkyBlockDetector.featuresActive()
+				&& PAGE_TITLE.matcher(clean(screen.getTitle().getString()).trim()).matches();
+	}
+
+	private static int pageHeight(AbstractContainerScreen<?> container) {
+		return 114 + ((ChestMenu) container.getMenu()).getRowCount() * 18;
+	}
+
+	/** The frame behind the slots: dimmed game, tooltip panel, a card behind every slot. Same position as the vanilla texture. */
+	public static void drawPageBackground(Screen screen, GuiGraphicsExtractor graphics) {
+		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
+		int h = pageHeight(container);
+		int left = (screen.width - 176) / 2;
+		int top = (screen.height - h) / 2;
+		graphics.fill(0, 0, screen.width, screen.height, 0xA0000000);
+		TooltipStyle.panel(graphics, left - 8, top - 6, left + 176 + 8, top + h + 6);
+		for (Slot slot : container.getMenu().slots) {
+			int x = left + slot.x - 1;
+			int y = top + slot.y - 1;
+			TooltipStyle.card(graphics, x, y, x + 18, y + 18, false, false);
+		}
+		// a line between the chest and the inventory of the player
+		int lineY = top + h - 94 - 3;
+		TooltipStyle.rule(graphics, left, left + 176, lineY);
+	}
+
+	/** The two labels (title of the page and "Inventory") in the colours of the website. Coordinates are relative to the menu. */
+	public static void drawPageLabels(Screen screen, GuiGraphicsExtractor graphics) {
+		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
+		Font font = Minecraft.getInstance().font;
+		graphics.text(font, clean(screen.getTitle().getString()).trim(), 8, 6, TooltipStyle.GOLD, true);
+		graphics.text(font, "Inventory", 8, pageHeight(container) - 94, TooltipStyle.AQUA, true);
+	}
+
+	// ======================================================================================
 	// Reading the menu
 	// ======================================================================================
 
@@ -122,13 +169,27 @@ public final class StorageView {
 		// ---- layout -----------------------------------------------------------------------
 		int pad = 10;
 		int gap = 12;
-		int cardW = Math.max(70, Math.min(120, (screen.width - 20 - 2 * pad - gap - 4) / 3));
+		// the cards are as wide as their longest name needs (the left column for the pages, the right two for the backpacks)
+		int leftW = 90;
+		for (Entry entry : ender) {
+			leftW = Math.max(leftW, 22 + font.width(display(entry)) + 10);
+		}
+		int rightW = 90;
+		for (Entry entry : backpacks) {
+			rightW = Math.max(rightW, 22 + font.width(display(entry)) + 10);
+		}
+		int avail = screen.width - 20 - 2 * pad - gap - 4;
+		if (leftW + 2 * rightW > avail) {
+			float scale = avail / (float) (leftW + 2 * rightW);
+			leftW = Math.max(60, (int) (leftW * scale));
+			rightW = Math.max(60, (int) (rightW * scale));
+		}
 		int rows = Math.max(1, Math.max(ender.size(), (backpacks.size() + 1) / 2));
 		int titleH = 24;
 		int headerH = 16;
 		int footerH = controls.isEmpty() ? 0 : 28;
 		int rowH = Math.max(17, Math.min(21, (screen.height - 20 - 2 * pad - titleH - headerH - footerH) / rows));
-		int panelW = 2 * pad + gap + 3 * cardW + 4;
+		int panelW = 2 * pad + gap + leftW + 2 * rightW + 4;
 		int panelH = 2 * pad + titleH + headerH + rows * rowH + footerH;
 		int px = (screen.width - panelW) / 2;
 		int py = Math.max(4, (screen.height - panelH) / 2);
@@ -145,9 +206,9 @@ public final class StorageView {
 		// ---- the two columns ----------------------------------------------------------------
 		int top = py + pad + titleH;
 		int leftX = innerX1;
-		int rightX = leftX + cardW + gap;
-		drawHeader(graphics, font, "Ender Chest", TooltipStyle.LPURPLE, count(ender), ender.size(), leftX, leftX + cardW, top);
-		drawHeader(graphics, font, "Backpacks", TooltipStyle.AQUA, count(backpacks), backpacks.size(), rightX, rightX + 2 * cardW + 4, top);
+		int rightX = leftX + leftW + gap;
+		drawHeader(graphics, font, "Ender Chest", TooltipStyle.LPURPLE, count(ender), ender.size(), leftX, leftX + leftW, top);
+		drawHeader(graphics, font, "Backpacks", TooltipStyle.AQUA, count(backpacks), backpacks.size(), rightX, rightX + 2 * rightW + 4, top);
 		// the thin line between the columns
 		graphics.fill(rightX - gap / 2, top, rightX - gap / 2 + 1, top + headerH + rows * rowH, 0xFF28007F);
 
@@ -156,7 +217,7 @@ public final class StorageView {
 		for (int i = 0; i < ender.size(); i++) {
 			Entry entry = ender.get(i);
 			int y = listTop + i * rowH;
-			if (drawCard(graphics, font, container, entry, leftX, y, leftX + cardW, y + rowH - 2, mouseX, mouseY)) {
+			if (drawCard(graphics, font, container, entry, leftX, y, leftX + leftW, y + rowH - 2, mouseX, mouseY)) {
 				hoveredStack = entry.stack();
 			}
 		}
@@ -164,8 +225,8 @@ public final class StorageView {
 			Entry entry = backpacks.get(i);
 			int column = i / rows;     // the first column holds the first backpacks
 			int y = listTop + (i % rows) * rowH;
-			int x = rightX + column * (cardW + 4);
-			if (drawCard(graphics, font, container, entry, x, y, x + cardW, y + rowH - 2, mouseX, mouseY)) {
+			int x = rightX + column * (rightW + 4);
+			if (drawCard(graphics, font, container, entry, x, y, x + rightW, y + rowH - 2, mouseX, mouseY)) {
 				hoveredStack = entry.stack();
 			}
 		}
@@ -195,6 +256,17 @@ public final class StorageView {
 		if (!hoveredStack.isEmpty()) {
 			graphics.setTooltipForNextFrame(font, hoveredStack, mouseX, mouseY);
 		}
+	}
+
+	/** The name as shown: Hypixel puts the number of the page in the stack size ("Ender Chest Page" x3 -> "... Page 3"). */
+	private static Component display(Entry entry) {
+		Component name = entry.stack().getHoverName();
+		int count = entry.stack().getCount();
+		String text = clean(name.getString()).trim();
+		if (count > 1 && !text.isEmpty() && !Character.isDigit(text.charAt(text.length() - 1))) {
+			return name.copy().append(Component.literal(" " + count));
+		}
+		return name;
 	}
 
 	private static String label(Entry entry) {
@@ -228,16 +300,11 @@ public final class StorageView {
 
 		int textY = y1 + (y2 - y1 - font.lineHeight) / 2 + 1;
 		int textX = x1 + 22;
-		int right = x2 - 4;
-		if (entry.locked()) {
-			String tag = "LOCKED";
-			graphics.text(font, tag, right - font.width(tag), textY, TooltipStyle.RED, true);
-			right -= font.width(tag) + 4;
-		}
-		List<FormattedCharSequence> lines = font.split(entry.stack().getHoverName(), Math.max(10, right - textX));
+		// a name that is still too long for the card is cut, never drawn over the next one
+		List<FormattedCharSequence> lines = font.split(display(entry), Math.max(10, x2 - 4 - textX));
 		if (!lines.isEmpty()) {
 			if (entry.locked()) {
-				graphics.text(font, clean(entry.stack().getHoverName().getString()).trim(), textX, textY, TooltipStyle.DGRAY, true);
+				graphics.text(font, font.plainSubstrByWidth(clean(display(entry).getString()).trim(), Math.max(10, x2 - 4 - textX)), textX, textY, TooltipStyle.DGRAY, true);
 			} else {
 				graphics.text(font, lines.getFirst(), textX, textY, TooltipStyle.WHITE, true);
 			}
