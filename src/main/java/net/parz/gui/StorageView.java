@@ -220,6 +220,17 @@ public final class StorageView {
 
 	private static final int MAX_ENDER_PAGES = 9;
 
+	/** Nothing there: an empty slot, or one of the nameless glass panes Hypixel uses to fill up the first row of a page. */
+	private static boolean isFiller(ItemStack stack) {
+		return stack.isEmpty() || (BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("glass_pane")
+				&& clean(stack.getHoverName().getString()).trim().isEmpty());
+	}
+
+	/** True for a slot of an open page that is only a filler (it is not drawn, the purple cell shows instead). */
+	public static boolean hidesSlot(Slot slot) {
+		return slot.index < 9 && !(slot.container instanceof Inventory) && !slot.getItem().isEmpty() && isFiller(slot.getItem());
+	}
+
 	private static boolean isEnderChestIcon(ItemStack stack) {
 		return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().equals("ender_chest")
 				&& clean(stack.getHoverName().getString()).trim().equalsIgnoreCase("ender chest");
@@ -693,7 +704,7 @@ public final class StorageView {
 					// the empty places of the first row have their own colour
 					ItemStack here = tile.active() ? container.getMenu().slots.get(r * 9 + c).getItem()
 							: tile.page() == null ? ItemStack.EMPTY : tile.page().items().get(r * 9 + c);
-					graphics.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, r == 0 && here.isEmpty() ? FIRST_ROW_EMPTY : 0xFF0B0014);
+					graphics.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, r == 0 && isFiller(here) ? FIRST_ROW_EMPTY : 0xFF0B0014);
 					if (tile.active()) {
 						// the real slot of the open page goes here (only while the whole cell is in the window)
 						if (cy >= viewY1 && cy + CELL - 1 <= viewY2) {

@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.185
+
+### Improved
+- Storage: the empty places in the first row of a page now always have their own colour, also where Hypixel fills them with blank glass panes
+
 ## 1.0.184
 
 ### Fixed

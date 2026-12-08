@@ -56,6 +56,14 @@ public abstract class StorageMenuMixin {
 		}
 	}
 
+	/** The nameless filler panes of the first row of a page are not drawn: the empty places show in their own colour. */
+	@Inject(method = "extractSlot(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/inventory/Slot;II)V", at = @At("HEAD"), cancellable = true)
+	private void parz$hideFillers(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+		if (StorageView.pageApplies((Screen) (Object) this) && StorageView.hidesSlot(slot)) {
+			ci.cancel();
+		}
+	}
+
 	@Inject(method = "mouseScrolled(DDDD)Z", at = @At("HEAD"), cancellable = true)
 	private void parz$scrollStorage(double mouseX, double mouseY, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> cir) {
 		Screen screen = (Screen) (Object) this;
