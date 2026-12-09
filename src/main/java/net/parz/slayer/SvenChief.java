@@ -33,12 +33,12 @@ public final class SvenChief {
 	private static final String BOSS_NAME = "sven packmaster";
 	private static final String[] CHIEF_NAMES = {"warrior wolf", "ranger wolf", "howling wolf", "explosive wolf"};
 	/** How far (blocks, sideways) the name tag of the boss may be from the body of the chief it sits in. */
-	private static final double TAG_RADIUS = 1.5;
+	private static final double TAG_RADIUS = 2.0;
 	/** A chief that is further from the tag than this is let go; a closer one has to win by SWITCH_MARGIN. */
-	private static final double KEEP_RADIUS = 2.0;
+	private static final double KEEP_RADIUS = 3.0;
 	private static final double SWITCH_MARGIN = 0.6;
 	/** The name tag and the body of a mob are within this height of each other. */
-	private static final double TAG_HEIGHT = 2.5;
+	private static final double TAG_HEIGHT = 4.0;
 	private static final double SEARCH_RADIUS = 48;
 	private static final int SCAN_EVERY_TICKS = 2;
 
@@ -54,6 +54,8 @@ public final class SvenChief {
 
 	private static int tick = 0;
 	private static LivingEntity target = null;
+	/** Why nothing is marked (or what is): shown by /pz sven. */
+	private static String status = "not looked yet";
 	private static net.minecraft.client.multiplayer.ClientLevel lastLevel = null;
 
 	private SvenChief() {
@@ -116,29 +118,64 @@ public final class SvenChief {
 		AABB around = client.player.getBoundingBox().inflate(SEARCH_RADIUS);
 		List<ArmorStand> stands = client.level.getEntitiesOfClass(ArmorStand.class, around, ArmorStand::hasCustomName);
 
-		// the name tag of your boss: the one that says Sven Packmaster and has your name next to it
-		ArmorStand bossTag = null;
+		// the name tag of the boss (Sven Packmaster) and the tags of the chiefs. The ones with your name next to them are
+		// yours; if no tag has your name next to it (the name tag looks different than expected) all of them are used
+		List<ArmorStand> bossTags = new ArrayList<>();
 		List<ArmorStand> chiefTags = new ArrayList<>();
 		for (ArmorStand stand : stands) {
 			String name = name(stand);
-			if (bossTag == null && name.contains(BOSS_NAME) && isYours(stand, stands, playerName)) {
-				bossTag = stand;
-			} else if (isChiefName(name) && isYours(stand, stands, playerName)) {
+			if (name.contains(BOSS_NAME)) {
+				bossTags.add(stand);
+			} else if (isChiefName(name)) {
 				chiefTags.add(stand);
 			}
 		}
-		if (bossTag == null || chiefTags.isEmpty()) {
-			target = null; // no fight of yours, or the boss is not inside a chief (it is visible)
+		List<ArmorStand> ownBoss = new ArrayList<>();
+		for (ArmorStand tag : bossTags) {
+			if (isYours(tag, stands, playerName)) {
+				ownBoss.add(tag);
+			}
+		}
+		List<ArmorStand> ownChiefs = new ArrayList<>();
+		for (ArmorStand tag : chiefTags) {
+			if (isYours(tag, stands, playerName)) {
+				ownChiefs.add(tag);
+			}
+		}
+		if (!ownBoss.isEmpty()) {
+			bossTags = ownBoss;
+		}
+		if (!ownChiefs.isEmpty()) {
+			chiefTags = ownChiefs;
+		}
+		if (bossTags.isEmpty() || chiefTags.isEmpty()) {
+			target = null; // no such fight, or the boss is not inside a chief
+			status = bossTags.isEmpty() ? "no name tag with 'Sven Packmaster' within " + (int) SEARCH_RADIUS + " blocks"
+					: "boss tag found but no chief tag (Warrior/Ranger/Howling/Explosive Wolf)";
 			return;
+		}
+		ArmorStand bossTag = bossTags.getFirst();
+		double playerDistance = Double.MAX_VALUE;
+		for (ArmorStand tag : bossTags) {
+			double d = tag.distanceToSqr(client.player);
+			if (d < playerDistance) {
+				playerDistance = d;
+				bossTag = tag;
+			}
 		}
 
 		// the bodies of the chiefs
 		double bestDistance = Double.MAX_VALUE;
 		LivingEntity best = null;
 		double targetDistance = Double.MAX_VALUE;
+		int bodies = 0;
 		for (ArmorStand tag : chiefTags) {
 			LivingEntity body = bodyOf(client, tag);
-			if (body == null || body.getHealth() <= 1.0F) {
+			if (body == null) {
+				continue;
+			}
+			bodies++;
+			if (body.getHealth() <= 1.0F) {
 				continue; // a stunned chief has no boss in it
 			}
 			double distance = Math.hypot(body.getX() - bossTag.getX(), body.getZ() - bossTag.getZ());
@@ -154,17 +191,20 @@ public final class SvenChief {
 			if (target == null || targetDistance > KEEP_RADIUS) {
 				target = null;
 			}
+			status = best == null ? "chief tags: " + chiefTags.size() + ", bodies found: " + bodies + " (none usable)"
+					: String.format(Locale.ROOT, "the boss tag is %.1f blocks from the nearest chief (limit %.1f): the boss is not inside a chief", bestDistance, TAG_RADIUS);
 			return;
 		}
 		// keep the chief that is already marked unless another one is clearly closer to the tag
 		if (target == null || target == best || targetDistance > KEEP_RADIUS || bestDistance + SWITCH_MARGIN < targetDistance) {
 			target = best;
 		}
+		status = "marked " + target.getName().getString() + " (" + String.format(Locale.ROOT, "%.1f", bestDistance) + " blocks from the boss tag)";
 	}
 
 	/** The mob that stands under the name tag of a chief: the nearest living thing that is not a player or an armor stand. */
 	private static LivingEntity bodyOf(Minecraft client, ArmorStand tag) {
-		AABB box = tag.getBoundingBox().inflate(0.5, TAG_HEIGHT, 0.5);
+		AABB box = tag.getBoundingBox().inflate(0.8, TAG_HEIGHT, 0.8);
 		LivingEntity nearest = null;
 		double nearestDistance = Double.MAX_VALUE;
 		for (LivingEntity entity : client.level.getEntitiesOfClass(LivingEntity.class, box,
@@ -255,5 +295,29 @@ public final class SvenChief {
 		double ndcX = CLIP.x / CLIP.w;
 		double ndcY = CLIP.y / CLIP.w;
 		return new double[]{(ndcX * 0.5 + 0.5) * screenW, (0.5 - ndcY * 0.5) * screenH};
+	}
+
+	/** Lines for /pz sven: the state and every named armor stand and mob around you, to see what the game really has. */
+	public static List<String> dump(Minecraft client) {
+		List<String> lines = new ArrayList<>();
+		lines.add("setting on: " + ParzConfigDefinition.SVEN_CHIEF.isEnabled() + ", Parz features active: " + SkyBlockDetector.featuresActive());
+		lines.add("solver: " + status);
+		if (client.level == null || client.player == null) {
+			return lines;
+		}
+		AABB around = client.player.getBoundingBox().inflate(40);
+		lines.add("named armor stands within 40 blocks (name | blocks away | x y z):");
+		for (ArmorStand stand : client.level.getEntitiesOfClass(ArmorStand.class, around, ArmorStand::hasCustomName)) {
+			lines.add(String.format(Locale.ROOT, "  [%s] %.1f | %.1f %.1f %.1f%s", stand.getName().getString(), stand.distanceTo(client.player),
+					stand.getX(), stand.getY(), stand.getZ(), stand.isInvisible() ? " (invisible)" : ""));
+		}
+		lines.add("living things within 40 blocks (type | name | health | blocks away | x y z):");
+		for (LivingEntity entity : client.level.getEntitiesOfClass(LivingEntity.class, around,
+				e -> !(e instanceof ArmorStand) && !(e instanceof Player) && e.isAlive())) {
+			lines.add(String.format(Locale.ROOT, "  %s | [%s] | %.0f | %.1f | %.1f %.1f %.1f%s", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath(),
+					entity.getName().getString(), entity.getHealth(), entity.distanceTo(client.player), entity.getX(), entity.getY(), entity.getZ(),
+					entity.isInvisible() ? " (invisible)" : ""));
+		}
+		return lines;
 	}
 }

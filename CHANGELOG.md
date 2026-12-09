@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.187
+
+### Improved
+- Slayers: the Alpha Chief solver is more tolerant: it also works when the name tags do not carry your name, and it looks further around the name tag
+### New
+- /pz sven shows what the solver sees (name tags, mobs, why nothing is marked) and saves it to config/parz-sven.txt
+
 ## 1.0.186
 
 ### New

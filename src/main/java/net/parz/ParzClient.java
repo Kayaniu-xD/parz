@@ -80,6 +80,20 @@ public class ParzClient implements ClientModInitializer {
 						screenToOpen = HudEditorScreen::new;
 						return 1;
 					})))
+					.then(ClientCommands.literal("sven").executes(withKey(context -> {
+						List<String> lines = net.parz.slayer.SvenChief.dump(Minecraft.getInstance());
+						try {
+							java.nio.file.Files.write(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("parz-sven.txt"), lines);
+						} catch (java.io.IOException ignored) {
+							// the chat lines are enough
+						}
+						for (int i = 0; i < Math.min(lines.size(), 30); i++) {
+							context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + lines.get(i)));
+						}
+						context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] All " + lines.size()
+								+ " lines are saved in config/parz-sven.txt"));
+						return 1;
+					})))
 					.then(ClientCommands.literal("dungeon").executes(withKey(context -> {
 							List<String> lines = new ArrayList<>(net.parz.dungeon.DungeonMap.debug(Minecraft.getInstance()));
 							lines.addAll(net.parz.dungeon.DragonMarkers.debug(Minecraft.getInstance()));
