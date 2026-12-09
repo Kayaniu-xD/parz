@@ -2,6 +2,15 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.192
+
+### Improved
+- Storage menu (`/storage`, Ender Chest and backpacks): opening an Ender Chest page or a backpack now keeps the whole overview. The open page gets a yellow box and its slots are the real ones, so you can move items in and out right there.
+- A click on another page or backpack swaps to it and the overview stays, so you can still see what is in all the other pages. Scroll position and search stay too.
+- Your inventory and hotbar are below the overview on the open page as well (clicks, shift-click, double click, the number keys, F and Q work like in the normal menu).
+- Search works on the open page too: type in the search box at the top right of the storage window.
+- Search matches every word in any order and parts of words (for example "pearl" or "ender pearl"), also on the item type. Matching items get a green frame, the rest is dimmed.
+
 ## 1.0.191
 
 ### Improved
