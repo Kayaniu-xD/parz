@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.186
+
+### New
+- Slayers: Sven Packmaster V Alpha Chief solver. The chief your boss is hiding in gets a green box and a line from the middle of your screen, also through walls (switch it on or off under Slayers in /pz)
+
 ## 1.0.185
 
 ### Improved

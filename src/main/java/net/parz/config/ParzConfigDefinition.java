@@ -140,6 +140,15 @@ public final class ParzConfigDefinition {
 			"Only in the Master Mode 7 boss fight (dragon phase): while a dragon spawns, a cyan ring shows where to aim your bow for the arrow stack (the arrow drop is included). Same positions and calculation as the Wither Dragons feature of NoammAddons.",
 			true);
 
+	// ---- Slayers -------------------------------------------------------------------------
+	public static final Category SLAYERS = category("Slayers", "Tools for the slayer bosses.");
+
+	public static final Toggle SVEN_CHIEF = SLAYERS.toggle(
+			"slayers.sven_chief",
+			"Sven Packmaster V: Alpha Chief",
+			"In the Sven Packmaster tier V fight the boss hides in one of the four chiefs (Warrior, Ranger, Howling, Explosive Wolf); only its name tag shows which. The chief with your boss inside is marked with a green box and a line from the middle of your screen, also through walls. Only your own fight is marked. Read from the mobs and name tags around you; nothing is sent to the server.",
+			true);
+
 	// ---- Performance ---------------------------------------------------------------------
 	public static final Category PERFORMANCE = category("Performance", "Makes the game run smoother.");
 
