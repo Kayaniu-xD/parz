@@ -19,6 +19,7 @@ public abstract class DragonPacketsMixin {
 	private void parz$particles(ClientboundLevelParticlesPacket packet, CallbackInfo ci) {
 		try {
 			DragonMarkers.onParticles(packet);
+			net.parz.slayer.SvenChief.onParticles(packet); // before FPS Boost can drop the particle
 			// FPS Boost: dropped only on the game thread, after the dragon markers have seen the packet
 			if (net.minecraft.client.Minecraft.getInstance().isSameThread() && net.parz.misc.Performance.hideParticles(packet)) {
 				ci.cancel();

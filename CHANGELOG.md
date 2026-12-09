@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.188
+
+### Improved
+- Slayers: the Sven Packmaster V Alpha Chief solver now works like the one of CaribouStonks: it finds your boss and the chiefs the same way, counts the soul particles on the chiefs, and marks the boss itself while it is visible
+- /pz sven now also shows the sidebar state, the boss and the evidence of every chief
+
 ## 1.0.187
 
 ### Improved
