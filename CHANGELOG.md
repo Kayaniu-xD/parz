@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.190
+
+### Fixed
+- Slayers: back to the Alpha Chief solver of 1.0.188 (the icon codes added to /pz sven in 1.0.189 are removed again)
+
 ## 1.0.189
 
 ### Improved
