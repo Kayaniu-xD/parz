@@ -16,7 +16,6 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.parz.config.ParzConfigDefinition;
-import net.parz.mixin.SlotAccessor;
 import net.parz.skyblock.SkyBlockDetector;
 
 import java.util.ArrayList;
@@ -77,11 +76,16 @@ public final class StorageView {
 		}
 	}
 
+	/** A slot of the menu and where it is on the screen (the screen is not the normal container screen). */
+	private record Placed(Slot slot, int x, int y) {
+	}
+
+	private static final List<Placed> PLACED = new ArrayList<>();
+	private static Slot hoveredSlot = null;
 	private static final List<Hit> HITS = new ArrayList<>();
 	private static double scrollY = 0;
 	private static int maxScroll = 0;
 	private static int viewX1, viewY1, viewX2, viewY2;
-	private static boolean overSlotsReady = false;
 	/** The search box. It is not a widget of the screen (the menu draws itself); it keeps the text, the focus of the screen sends the typed letters to it. */
 	private static EditBox searchBox;
 	private static Screen currentScreen;
@@ -99,26 +103,19 @@ public final class StorageView {
 		return ParzConfigDefinition.STORAGE_MENU.isEnabled() && SkyBlockDetector.featuresActive();
 	}
 
-	/** True if this screen is the /storage menu. */
-	public static boolean applies(Screen screen) {
-		if (!(screen instanceof AbstractContainerScreen<?> container) || !featureOn()
-				|| !TITLE.matcher(clean(screen.getTitle().getString()).trim()).matches()) {
-			return false;
+	/**
+	 * 1 = the /storage menu, 2 = an open Ender Chest page or backpack, 0 = any other menu. Decided by the title when the
+	 * screen is opened (the items arrive a moment later), see StorageWindowMixin.
+	 */
+	public static int kindOf(AbstractContainerScreen<?> container) {
+		if (!featureOn()) {
+			return 0;
 		}
-		for (Entry entry : entries(container)) {
-			if (entry.kind() != Kind.CONTROL) {
-				return true; // while the menu is still empty the normal menu is shown
-			}
+		String title = clean(container.getTitle().getString()).trim();
+		if (TITLE.matcher(title).matches()) {
+			return 1;
 		}
-		return false;
-	}
-
-	/** True if this screen is an open Ender Chest page or backpack. */
-	public static boolean pageApplies(Screen screen) {
-		return screen instanceof AbstractContainerScreen<?> container
-				&& container.getMenu() instanceof ChestMenu
-				&& featureOn()
-				&& PAGE_TITLE.matcher(clean(screen.getTitle().getString()).trim()).matches();
+		return container.getMenu() instanceof ChestMenu && PAGE_TITLE.matcher(title).matches() ? 2 : 0;
 	}
 
 	// ======================================================================================
@@ -267,29 +264,27 @@ public final class StorageView {
 	// ======================================================================================
 
 	/** The /storage menu. */
-	public static void render(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		draw(screen, graphics, mouseX, mouseY);
+	public static void render(Screen screen, AbstractContainerScreen<?> container, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		draw(screen, container, graphics, mouseX, mouseY);
 	}
 
-	/** An open page: everything behind the slots (the slots themselves are drawn by the real menu on top). */
-	public static void drawPageBackground(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
-		StorageCache.snapshot(container, clean(screen.getTitle().getString()).trim());
-		drawPage(screen, graphics, mouseX, mouseY);
+	/** An open page: the window with the page, the buttons and your inventory (the slots are drawn here too). */
+	public static void renderPage(Screen screen, AbstractContainerScreen<?> container, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		StorageCache.snapshot(container, clean(container.getTitle().getString()).trim());
+		drawPage(screen, container, graphics, mouseX, mouseY);
 	}
 
 	/**
 	 * An open page, in the middle of the screen on a darkened game: the title, small buttons to jump to the other pages and
 	 * backpacks, the page as one tile (its slots are the real ones of the menu), the buttons of the menu and your inventory.
 	 */
-	private static void drawPage(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
+	private static void drawPage(Screen screen, AbstractContainerScreen<?> container, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		ChestMenu menu = (ChestMenu) container.getMenu();
 		Font font = Minecraft.getInstance().font;
 		HITS.clear();
 		currentScreen = screen;
 		int liveRows = StorageCache.pageRows(menu);
-		String title = clean(screen.getTitle().getString()).trim();
+		String title = clean(container.getTitle().getString()).trim();
 		String activeKey = StorageCache.keyOf(title);
 
 		// the other pages: from the overview as it was last seen
@@ -380,11 +375,9 @@ public final class StorageView {
 		}
 
 		// ---- the slots of the real menu: hidden unless they are in the tile / the inventory below ------------------
-		int leftPos = (screen.width - 176) / 2;
-		int topPos = (screen.height - (114 + menu.getRowCount() * 18)) / 2;
-		for (Slot slot : menu.slots) {
-			place(slot, HIDDEN, HIDDEN, leftPos, topPos);
-		}
+		int leftPos = 0;
+		int topPos = 0;
+		PLACED.clear(); // the slots are drawn and clicked by this window: only those that are in the tile / the inventory below
 		viewY1 = py;
 		viewY2 = py + panelH;
 		drawTile(graphics, font, container, tile, px + pad, y, mouseX, mouseY, false, "", leftPos, topPos);
@@ -424,18 +417,38 @@ public final class StorageView {
 			graphics.fill(sx, sy, sx + CELL - 1, sy + CELL - 1, 0xFF0B0014);
 			place(slots.get(first + i), sx, sy, leftPos, topPos);
 		}
-		if (!hoveredStack.isEmpty()) {
+
+		// ---- the slots themselves ------------------------------------------------------------------------------
+		Slot hover = null;
+		for (Placed placed : PLACED) {
+			if (hidesSlot(placed.slot())) {
+				continue; // a filler pane of the first row: the purple cell shows instead
+			}
+			boolean over = mouseX >= placed.x() && mouseX < placed.x() + CELL - 1 && mouseY >= placed.y() && mouseY < placed.y() + CELL - 1;
+			if (over) {
+				hover = placed.slot();
+				graphics.fill(placed.x(), placed.y(), placed.x() + CELL - 1, placed.y() + CELL - 1, 0x40FFFFFF);
+			}
+			ItemStack stack = placed.slot().getItem();
+			if (!stack.isEmpty()) {
+				graphics.item(stack, placed.x(), placed.y());
+				graphics.itemDecorations(font, stack, placed.x(), placed.y());
+			}
+		}
+		hoveredSlot = hover;
+		ItemStack carried = menu.getCarried();
+		if (hover != null && hover.hasItem() && carried.isEmpty()) {
+			graphics.setTooltipForNextFrame(font, hover.getItem(), mouseX, mouseY);
+		} else if (!hoveredStack.isEmpty() && carried.isEmpty()) {
 			graphics.setTooltipForNextFrame(font, hoveredStack, mouseX, mouseY);
 		}
-		overSlotsReady = true;
+		if (!carried.isEmpty()) {
+			graphics.item(carried, mouseX - 8, mouseY - 8); // the item on the cursor
+			graphics.itemDecorations(font, carried, mouseX - 8, mouseY - 8);
+		}
 	}
 
-	/** The real menu draws its labels where its own texture was: not any more. */
-	public static void drawPageLabels(Screen screen, GuiGraphicsExtractor graphics) {
-	}
-
-	private static void draw(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
+	private static void draw(Screen screen, AbstractContainerScreen<?> container, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		Font font = Minecraft.getInstance().font;
 		long now = System.currentTimeMillis();
 		HITS.clear();
@@ -624,13 +637,11 @@ public final class StorageView {
 			graphics.item(carried, mouseX - 8, mouseY - 8); // the item on the cursor (the normal screen is not drawn)
 			graphics.itemDecorations(font, carried, mouseX - 8, mouseY - 8);
 		}
-		overSlotsReady = false;
 	}
 
 	/** Moves a slot of the real menu to this place of the screen (leftPos / topPos are where the menu thinks it is). */
 	private static void place(Slot slot, int x, int y, int leftPos, int topPos) {
-		((SlotAccessor) slot).parz$setX(x == HIDDEN ? HIDDEN : x - leftPos);
-		((SlotAccessor) slot).parz$setY(y == HIDDEN ? HIDDEN : y - topPos);
+		PLACED.add(new Placed(slot, x, y));
 	}
 
 	/** Puts the tiles into the shortest column, one after the other. Returns the y below the longest column. */
@@ -802,11 +813,12 @@ public final class StorageView {
 	}
 
 	/**
-	 * A click while a page is open. Tiles, buttons and the search box act here; a click on one of the real slots is left
-	 * to the menu (returns false); a click anywhere else on the window does nothing, so it can never drop the item on the
-	 * cursor outside of the menu.
+	 * A click while a page is open. Tiles, buttons and the search box act here; a click on a slot is a click on that slot
+	 * of the menu (picks up / puts down, shift-click moves the stack, a double click gathers the same items). A click
+	 * anywhere else does nothing, so it can never drop the item on the cursor.
 	 */
-	public static boolean pageClick(Screen screen, double mouseX, double mouseY, int button) {
+	public static boolean pageClick(Screen screen, AbstractContainerScreen<?> container, double mouseX, double mouseY, int button,
+									boolean shift, boolean doubleClick) {
 		if (currentScreen != null) {
 			currentScreen.setFocused(null);
 		}
@@ -815,21 +827,52 @@ public final class StorageView {
 			hit.action().accept(button);
 			return true;
 		}
-		return !overRealSlot(screen, mouseX, mouseY);
-	}
-
-	private static boolean overRealSlot(Screen screen, double mouseX, double mouseY) {
-		if (!overSlotsReady || !(screen instanceof AbstractContainerScreen<?> container) || !(container.getMenu() instanceof ChestMenu menu)) {
-			return false;
+		if (button != 0 && button != 1) {
+			return true;
 		}
-		int leftPos = (screen.width - 176) / 2;
-		int topPos = (screen.height - (114 + menu.getRowCount() * 18)) / 2;
-		for (Slot slot : menu.slots) {
-			int sx = leftPos + slot.x;
-			int sy = topPos + slot.y;
-			if (mouseX >= sx && mouseX < sx + 16 && mouseY >= sy && mouseY < sy + 16) {
+		for (Placed placed : PLACED) {
+			if (mouseX >= placed.x() && mouseX < placed.x() + CELL - 1 && mouseY >= placed.y() && mouseY < placed.y() + CELL - 1) {
+				slotClick(container, placed.slot(), button, shift, doubleClick);
 				return true;
 			}
+		}
+		return true;
+	}
+
+	private static void slotClick(AbstractContainerScreen<?> container, Slot slot, int button, boolean shift, boolean doubleClick) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.gameMode == null || client.player == null) {
+			return;
+		}
+		ContainerInput type = ContainerInput.PICKUP;
+		if (shift) {
+			type = ContainerInput.QUICK_MOVE;
+		} else if (doubleClick && button == 0 && !container.getMenu().getCarried().isEmpty()) {
+			type = ContainerInput.PICKUP_ALL; // a double click gathers all the items of that kind onto the cursor
+		}
+		client.gameMode.handleContainerInput(container.getMenu().containerId, slot.index, button, type, client.player);
+	}
+
+	/** The keys of the normal menu on the slot under the mouse: 1-9 swap with the hotbar, F swaps with the off hand, Q drops. */
+	public static boolean pageKey(AbstractContainerScreen<?> container, KeyEvent event) {
+		Minecraft client = Minecraft.getInstance();
+		if (hoveredSlot == null || client.gameMode == null || client.player == null || !container.getMenu().getCarried().isEmpty()) {
+			return false;
+		}
+		int id = container.getMenu().containerId;
+		if (client.options.keySwapOffhand.matches(event)) {
+			client.gameMode.handleContainerInput(id, hoveredSlot.index, 40, ContainerInput.SWAP, client.player);
+			return true;
+		}
+		for (int i = 0; i < 9; i++) {
+			if (client.options.keyHotbarSlots[i].matches(event)) {
+				client.gameMode.handleContainerInput(id, hoveredSlot.index, i, ContainerInput.SWAP, client.player);
+				return true;
+			}
+		}
+		if (client.options.keyDrop.matches(event) && hoveredSlot.hasItem()) {
+			client.gameMode.handleContainerInput(id, hoveredSlot.index, event.hasControlDown() ? 1 : 0, ContainerInput.THROW, client.player);
+			return true;
 		}
 		return false;
 	}
