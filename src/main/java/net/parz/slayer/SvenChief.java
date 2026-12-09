@@ -89,11 +89,13 @@ public final class SvenChief {
 	private static final class Chief {
 		final Entity entity;
 		final ChiefType type;
+		final ArmorStand tag;
 		double evidence;
 
-		Chief(Entity entity, ChiefType type) {
+		Chief(Entity entity, ChiefType type, ArmorStand tag) {
 			this.entity = entity;
 			this.type = type;
+			this.tag = tag;
 		}
 
 		void tick(boolean possessing) {
@@ -342,7 +344,7 @@ public final class SvenChief {
 			}
 			Entity body = findBody(client, tag);
 			if (body != null) {
-				CHIEFS.put(body.getId(), new Chief(body, type));
+				CHIEFS.put(body.getId(), new Chief(body, type, tag));
 			}
 		}
 	}
@@ -523,17 +525,30 @@ public final class SvenChief {
 
 	// ---- /pz sven ------------------------------------------------------------------------------
 
+	/** Letters and digits stay, every other character (the icons in front of a name) is written as its code, e.g. \\uE001. */
+	private static String escape(String text) {
+		StringBuilder sb = new StringBuilder();
+		text.codePoints().forEach(c -> {
+			if (c < 128 || Character.isLetterOrDigit(c)) {
+				sb.appendCodePoint(c);
+			} else {
+				sb.append(String.format("\\u%04X", c));
+			}
+		});
+		return sb.toString();
+	}
+
 	/** Lines for /pz sven: the state and every named armor stand and mob around you, to see what the game really has. */
 	public static List<String> dump(Minecraft client) {
 		List<String> lines = new ArrayList<>();
 		lines.add("setting on: " + ParzConfigDefinition.SVEN_CHIEF.isEnabled() + ", Parz features active: " + SkyBlockDetector.featuresActive());
 		lines.add("solver: " + status);
 		lines.add("sidebar: quest tier V = " + questV + ", 'Slay the boss!' = " + bossSpawned);
-		lines.add("boss tag: " + (bossTag == null ? "none" : "[" + name(bossTag) + "]") + ", boss wolf: "
+		lines.add("boss tag: " + (bossTag == null ? "none" : "[" + escape(name(bossTag)) + "]") + ", boss wolf: "
 				+ (boss == null ? "none" : "found" + (boss.isInvisible() ? " (invisible = hidden in a chief)" : " (visible)")));
 		for (Chief chief : CHIEFS.values()) {
-			lines.add(String.format(Locale.ROOT, "chief %s: evidence %.1f%s at %.1f %.1f %.1f", chief.type, chief.evidence,
-					chief.isStunned() ? " (stunned)" : "", chief.entity.getX(), chief.entity.getY(), chief.entity.getZ()));
+			lines.add(String.format(Locale.ROOT, "chief %s: evidence %.1f%s at %.1f %.1f %.1f, name tag: [%s]", chief.type, chief.evidence,
+					chief.isStunned() ? " (stunned)" : "", chief.entity.getX(), chief.entity.getY(), chief.entity.getZ(), escape(name(chief.tag))));
 		}
 		if (client.level == null || client.player == null) {
 			return lines;
@@ -541,7 +556,7 @@ public final class SvenChief {
 		AABB around = client.player.getBoundingBox().inflate(40);
 		lines.add("named armor stands within 40 blocks (name | blocks away | x y z):");
 		for (ArmorStand stand : client.level.getEntitiesOfClass(ArmorStand.class, around, ArmorStand::hasCustomName)) {
-			lines.add(String.format(Locale.ROOT, "  [%s] %.1f | %.1f %.1f %.1f%s", stand.getName().getString(), stand.distanceTo(client.player),
+			lines.add(String.format(Locale.ROOT, "  [%s] %.1f | %.1f %.1f %.1f%s", escape(stand.getName().getString()), stand.distanceTo(client.player),
 					stand.getX(), stand.getY(), stand.getZ(), stand.isInvisible() ? " (invisible)" : ""));
 		}
 		lines.add("living things within 40 blocks (type | name | health | blocks away | x y z):");

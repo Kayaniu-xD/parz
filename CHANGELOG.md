@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.189
+
+### Improved
+- /pz sven now writes the icons in front of the chief and boss names as codes, so they can be told apart
+
 ## 1.0.188
 
 ### Improved
