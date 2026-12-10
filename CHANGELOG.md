@@ -2,6 +2,14 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.193
+
+### Fixed
+- Sven Packmaster V Alpha Chief helper (`/pz` > Slayers): it now only follows the boss you spawned, even when another player next to you fights the same boss and reaches the chief phase at the same time.
+- Your boss is found by your real account name next to it ("Spawned by: Name" or "Name's SLAYER BOSS"), so it also works when you use a custom name.
+- The chiefs of another player's fight are never marked: only the chief under your own boss's name tag (and the soul particles right there) count.
+- If several bosses are around and none shows your name yet, nothing is marked instead of the wrong one; as soon as your name shows up the helper switches to your boss.
+
 ## 1.0.192
 
 ### Improved

@@ -27,9 +27,11 @@ import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -45,12 +47,19 @@ import java.util.regex.Pattern;
  * (sideways, within 1.5 blocks) gets evidence, and the SOUL particles that appear on a chief count too. The evidence
  * fades quickly; the chief that is above the minimum is the target, and the target only changes when another one is
  * clearly ahead (hysteresis). A stunned chief (1 health on the client) cannot be possessed and is ignored.
+ *
+ * <p>Only your own fight counts: the boss is the one with your account name next to it ("Spawned by: Name" /
+ * "Name's SLAYER BOSS"; the real account name, so a custom or changed name does not matter). Every chief nearby is
+ * tracked, but only the one under YOUR boss's name tag gets evidence, so the chiefs of another player fighting next to
+ * you are never marked.
  */
 public final class SvenChief {
 	private static final double PROXIMITY_RADIUS_SQR = 1.5D * 1.5D;
 	private static final double PROXIMITY_EVIDENCE = 1.5D; // per tick
 	private static final double SOUL_PARTICLE_RADIUS_SQR = 2.0D * 2.0D;
 	private static final double SOUL_PARTICLE_EVIDENCE = 4D;
+	/** A SOUL particle counts only this close (sideways) to your boss's name tag. */
+	private static final double SOUL_NEAR_TAG_SQR = 3.0D * 3.0D;
 	private static final double MIN_EVIDENCE = 3D;
 	private static final double SWITCH_MARGIN = 2D;
 	private static final double EVIDENCE_DECAY = 0.9D;
@@ -120,6 +129,10 @@ public final class SvenChief {
 	private static boolean questV = false;
 	private static boolean bossSpawned = false;
 	private static ArmorStand bossTag = null;
+	/** True once the boss tag is known to be yours (your name next to it), not only the nearest one. */
+	private static boolean bossOwned = false;
+	/** The name tags of the chiefs that are tracked already. */
+	private static final Set<Integer> CHIEF_TAGS = new HashSet<>();
 	private static LivingEntity boss = null;
 	private static Entity target = null;
 	private static Chief possessed = null;
@@ -145,7 +158,9 @@ public final class SvenChief {
 
 	private static void reset() {
 		CHIEFS.clear();
+		CHIEF_TAGS.clear();
 		bossTag = null;
+		bossOwned = false;
 		boss = null;
 		target = null;
 		possessed = null;
@@ -158,12 +173,68 @@ public final class SvenChief {
 		return entity.getName().getString();
 	}
 
-	/** True if a named armor stand right next to this one has your name in it ("Spawned by: ..."). */
-	private static boolean isOwnedByPlayer(Minecraft client, ArmorStand stand) {
-		String playerName = client.player.getName().getString();
-		AABB near = stand.getBoundingBox().inflate(0.1D, 1.5D, 0.1D);
+	/**
+	 * Your names in lower case: the account name (what Hypixel writes next to your boss, also when a mod or a nick shows
+	 * another name on your screen), the name of your profile and the name your player has in the game right now.
+	 */
+	private static Set<String> ownNames(Minecraft client) {
+		Set<String> names = new HashSet<>();
+		if (client.getUser() != null) {
+			addName(names, client.getUser().getName());
+		}
+		if (client.player != null) {
+			addName(names, client.player.getGameProfile().name());
+			addName(names, client.player.getName().getString());
+		}
+		return names;
+	}
+
+	private static void addName(Set<String> names, String name) {
+		if (name != null) {
+			String clean = name.replaceAll("§.", "").trim().toLowerCase(Locale.ROOT);
+			if (clean.length() >= 3 && clean.matches("[a-z0-9_]+")) {
+				names.add(clean);
+			}
+		}
+	}
+
+	/** True if the text has one of the names in it as a whole word ("Spawned by: Name", "Name's SLAYER BOSS"). */
+	private static boolean hasName(String text, Set<String> names) {
+		String lower = text.replaceAll("§.", "").toLowerCase(Locale.ROOT);
+		for (String name : names) {
+			int from = 0;
+			while (true) {
+				int index = lower.indexOf(name, from);
+				if (index < 0) {
+					break;
+				}
+				int after = index + name.length();
+				boolean start = index == 0 || !isNameChar(lower.charAt(index - 1));
+				boolean end = after >= lower.length() || !isNameChar(lower.charAt(after));
+				if (start && end) {
+					return true;
+				}
+				from = index + 1;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isNameChar(char c) {
+		return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+	}
+
+	/** True if this name tag or a named armor stand right next to it (above or below) has your name in it. */
+	private static boolean isOwnedByPlayer(Minecraft client, ArmorStand stand, Set<String> names) {
+		if (names.isEmpty()) {
+			return false;
+		}
+		if (hasName(name(stand), names)) {
+			return true;
+		}
+		AABB near = stand.getBoundingBox().inflate(0.6D, 3.0D, 0.6D);
 		for (ArmorStand other : client.level.getEntitiesOfClass(ArmorStand.class, near, a -> a != stand && a.hasCustomName())) {
-			if (name(other).contains(playerName)) {
+			if (hasName(name(other), names)) {
 				return true;
 			}
 		}
@@ -205,15 +276,6 @@ public final class SvenChief {
 		return best;
 	}
 
-	private static boolean hasChief(ChiefType type) {
-		for (Chief chief : CHIEFS.values()) {
-			if (chief.type == type) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	/** The sidebar says: Slayer Quest, Sven Packmaster V, (Slay the boss!). */
 	private static void readSidebar(Minecraft client) {
 		boolean tierV = false;
@@ -222,7 +284,7 @@ public final class SvenChief {
 			String text = line.trim();
 			if (QUEST_TIER_V.matcher(text).find()) {
 				tierV = true;
-			} else if (text.equals("Slay the boss!")) {
+			} else if (text.contains("Slay the boss")) {
 				spawned = true;
 			}
 		}
@@ -256,8 +318,10 @@ public final class SvenChief {
 		}
 		if (bossTag != null && (bossTag.isRemoved() || !bossTag.isAlive())) {
 			bossTag = null;
+			bossOwned = false;
 			boss = null;
 			CHIEFS.clear();
+			CHIEF_TAGS.clear();
 		}
 		if (boss != null && (boss.isRemoved() || !boss.isAlive())) {
 			boss = null;
@@ -266,7 +330,7 @@ public final class SvenChief {
 			target = null;
 			possessed = null;
 			possessing = false;
-			status = bossTag == null ? "waiting for the boss (no name tag with 'Sven Packmaster' yet)"
+			status = bossTag == null ? "waiting for your boss (no 'Sven Packmaster' name tag with your name next to it)"
 					: "boss name tag found but no wolf under it";
 			return;
 		}
@@ -282,66 +346,78 @@ public final class SvenChief {
 		}
 		if (!possessing) {
 			target = boss;
-			status = "boss visible: marked the boss";
+			status = "boss visible: marked the boss (" + (bossOwned ? "yours" : "the only one around, your name not seen next to it") + ")";
 			return;
 		}
 		creditChiefNearBoss();
 		possessed = selectPossessed();
 		target = possessed != null ? possessed.entity : null;
-		status = possessed != null ? "marked the " + possessed.type + " chief (evidence " + String.format(Locale.ROOT, "%.1f", possessed.evidence) + ")"
+		String whose = bossOwned ? "your boss" : "the only boss around, your name not seen next to it";
+		status = possessed != null ? "(" + whose + ") marked the " + possessed.type + " chief (evidence " + String.format(Locale.ROOT, "%.1f", possessed.evidence) + ")"
 				: "the boss hides in a chief but none is sure yet (chiefs known: " + CHIEFS.size() + ")";
 	}
 
-	/** Every few ticks: finds your boss (name tag + wolf) and the chiefs of your fight. */
+	/** Every few ticks: finds your boss (name tag + wolf) and the chiefs around it. */
 	private static void scan(Minecraft client) {
 		AABB around = client.player.getBoundingBox().inflate(SEARCH_RADIUS);
 		List<ArmorStand> stands = client.level.getEntitiesOfClass(ArmorStand.class, around, ArmorStand::hasCustomName);
+		Set<String> names = ownNames(client);
 
-		if (bossTag == null || boss == null) {
-			ArmorStand found = null;
-			ArmorStand fallback = null;
+		// your boss: the name tag with your name next to it. Until that is seen (the line with the name can come a moment
+		// later) the only boss around counts; with several bosses around and none of them yours nothing is marked. A boss
+		// that is only "the only one around" is checked again on every scan, so yours replaces it as soon as it is known.
+		if (bossTag == null || boss == null || !bossOwned) {
+			ArmorStand owned = null;
+			ArmorStand only = null;
+			int bosses = 0;
 			for (ArmorStand stand : stands) {
 				if (!BOSS_TAG.matcher(name(stand)).find()) {
 					continue;
 				}
-				if (isOwnedByPlayer(client, stand)) {
-					found = stand;
-					break;
-				}
-				if (fallback == null || stand.distanceToSqr(client.player) < fallback.distanceToSqr(client.player)) {
-					fallback = stand;
+				bosses++;
+				only = stand;
+				if (isOwnedByPlayer(client, stand, names)
+						&& (owned == null || stand.distanceToSqr(client.player) < owned.distanceToSqr(client.player))) {
+					owned = stand;
 				}
 			}
+			// (the only boss around counts only while the sidebar says your boss is out, not one of someone else before yours)
+			ArmorStand found = owned != null ? owned : bosses == 1 && bossSpawned ? only : null;
 			if (found == null) {
-				found = fallback; // the name tag does not carry your name (a different layout): the nearest boss tag
+				if (bossTag != null) {
+					// several bosses around and none is known to be yours: better nothing than the wrong one
+					CHIEFS.values().forEach(chief -> chief.evidence = 0D);
+					possessed = null;
+				}
+				bossTag = null;
+				boss = null;
+			} else {
+				if (found != bossTag) {
+					CHIEFS.values().forEach(chief -> chief.evidence = 0D); // another boss than before: no old evidence
+					possessed = null;
+					bossTag = found;
+					boss = null;
+				}
+				if (boss == null) {
+					boss = findBoss(client, found);
+				}
 			}
-			if (found != null) {
-				bossTag = found;
-				boss = findBoss(client, found);
-			}
+			bossOwned = owned != null && owned == bossTag;
 		}
 
-		// the chiefs: one per type and fight; the ones with your name next to them, or all of them if none has
-		List<ArmorStand> chiefTags = new ArrayList<>();
-		boolean anyOwned = false;
-		for (ArmorStand stand : stands) {
-			ChiefType type = ChiefType.fromName(name(stand));
-			if (type == null || hasChief(type)) {
-				continue;
-			}
-			chiefTags.add(stand);
-			anyOwned |= isOwnedByPlayer(client, stand);
-		}
-		for (ArmorStand tag : chiefTags) {
-			if (anyOwned && !isOwnedByPlayer(client, tag)) {
+		// the chiefs: every one nearby is tracked (also those of other players); only the one under your boss's name tag
+		// gets evidence, so another fight next to you does not count
+		for (ArmorStand tag : stands) {
+			if (CHIEF_TAGS.contains(tag.getId())) {
 				continue;
 			}
 			ChiefType type = ChiefType.fromName(name(tag));
-			if (type == null || hasChief(type)) {
+			if (type == null) {
 				continue;
 			}
 			Entity body = findBody(client, tag);
 			if (body != null) {
+				CHIEF_TAGS.add(tag.getId());
 				CHIEFS.put(body.getId(), new Chief(body, type));
 			}
 		}
@@ -406,6 +482,15 @@ public final class SvenChief {
 		double x = number(packet, "getX", "x");
 		double y = number(packet, "getY", "y");
 		double z = number(packet, "getZ", "z");
+		if (bossTag == null) {
+			return;
+		}
+		// the particles of your boss come up at the chief it is in, under its name tag: those of another fight do not count
+		double tx = bossTag.getX() - x;
+		double tz = bossTag.getZ() - z;
+		if (tx * tx + tz * tz > SOUL_NEAR_TAG_SQR) {
+			return;
+		}
 		Chief closest = null;
 		double best = SOUL_PARTICLE_RADIUS_SQR;
 		for (Chief chief : CHIEFS.values()) {
@@ -529,6 +614,7 @@ public final class SvenChief {
 		lines.add("setting on: " + ParzConfigDefinition.SVEN_CHIEF.isEnabled() + ", Parz features active: " + SkyBlockDetector.featuresActive());
 		lines.add("solver: " + status);
 		lines.add("sidebar: quest tier V = " + questV + ", 'Slay the boss!' = " + bossSpawned);
+		lines.add("your names: " + ownNames(client) + ", boss is yours: " + bossOwned);
 		lines.add("boss tag: " + (bossTag == null ? "none" : "[" + name(bossTag) + "]") + ", boss wolf: "
 				+ (boss == null ? "none" : "found" + (boss.isInvisible() ? " (invisible = hidden in a chief)" : " (visible)")));
 		for (Chief chief : CHIEFS.values()) {
