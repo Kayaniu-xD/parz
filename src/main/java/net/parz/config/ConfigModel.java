@@ -61,6 +61,11 @@ public final class ConfigModel {
 		}
 	}
 
+	/** The colors to choose from for a setting with a color. */
+	public static final int[] PALETTE = {
+			0x55FF55, 0x00AA00, 0x55FFFF, 0x00AAAA, 0x5555FF, 0xAA00AA, 0xFF55FF, 0xFF5555,
+			0xAA0000, 0xFFAA00, 0xFFFF55, 0xFFFFFF, 0xAAAAAA, 0x000000};
+
 	public static final class Toggle {
 		public final String key;
 		public final String name;
@@ -72,6 +77,9 @@ public final class ConfigModel {
 		public Toggle exclusiveWith;
 		/** True for the few settings that also count while the mod is locked (the updates). */
 		private boolean evenLocked = false;
+		/** The key of the color that goes with this setting (chosen under it in the menu), or null for none. */
+		public String colorKey;
+		public int defaultColor;
 
 		public Toggle(String key, String name, String description, boolean defaultValue) {
 			this.key = key;
@@ -89,6 +97,24 @@ public final class ConfigModel {
 		public Toggle evenLocked() {
 			evenLocked = true;
 			return this;
+		}
+
+		/** This setting has a color too (a row of colors under it in the menu). */
+		public Toggle withColor(String key, int rgb) {
+			colorKey = key;
+			defaultColor = rgb & 0xFFFFFF;
+			return this;
+		}
+
+		/** The chosen color as 0xAARRGGBB (fully opaque). */
+		public int color() {
+			return 0xFF000000 | (colorKey == null ? defaultColor : ParzConfig.getInt(colorKey, defaultColor) & 0xFFFFFF);
+		}
+
+		public void setColor(int rgb) {
+			if (colorKey != null) {
+				ParzConfig.setInt(colorKey, rgb & 0xFFFFFF);
+			}
 		}
 
 		public void flip() {

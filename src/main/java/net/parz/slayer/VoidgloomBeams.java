@@ -46,7 +46,6 @@ public final class VoidgloomBeams {
 	private static final double MIN_LENGTH = 3;
 	private static final double MAX_WIDTH_DEGREES = 40;
 	private static final int MAX_SAMPLES = 6000;
-	private static final int LINE_COLOR = 0xFF55FF55;
 
 	private record Sample(int tick, int boss, double angle, double distance, double y) {
 	}
@@ -355,6 +354,7 @@ public final class VoidgloomBeams {
 
 	/** A line of small squares (2 px thick), only the part on the screen. */
 	private static void line(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2) {
+		int color = ParzConfigDefinition.VOIDGLOOM_BEAMS.color(); // chosen under the setting in /pz
 		double length = Math.hypot(x2 - x1, y2 - y1);
 		int steps = (int) Math.max(1, Math.min(2000, Math.ceil(length / 1.5)));
 		for (int i = 0; i <= steps; i++) {
@@ -364,7 +364,7 @@ public final class VoidgloomBeams {
 			if (px < -2 || py < -2 || px > screenW + 2 || py > screenH + 2) {
 				continue;
 			}
-			graphics.fill(px - 1, py - 1, px + 1, py + 1, LINE_COLOR);
+			graphics.fill(px - 1, py - 1, px + 1, py + 1, color);
 		}
 	}
 

@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.197
+
+### Improved
+- Voidgloom Seraph: Clean Beams (`/pz` > Slayers): you can now pick the color of the beam lines. Click one of the colors under the setting; green stays the default.
+
 ## 1.0.196
 
 ### New

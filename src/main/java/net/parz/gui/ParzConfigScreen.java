@@ -56,6 +56,7 @@ public class ParzConfigScreen extends Screen {
 	private static final int MAX_HEIGHT = 330;
 	private static final int TAB_W = 24;
 	private static final int ROW_H = 16;
+	private static final int SWATCH = 9;
 	private static final int ROW_STEP = 19;
 	private static final int SWITCH_W = 34;
 	private static final int SWITCH_H = 8;
@@ -424,7 +425,8 @@ public class ParzConfigScreen extends Screen {
 		int x2 = rightX2;
 		List<String> nameLines = wrap(toggle.name, (x2 - x1) - SWITCH_W - 14);
 		List<String> descLines = wrap(toggle.description, (x2 - x1) - 4);
-		int height = 8 + nameLines.size() * 10 + 2 + descLines.size() * 10 + 8;
+		int colorsH = toggle.colorKey == null ? 0 : SWATCH + 6;
+		int height = 8 + nameLines.size() * 10 + 2 + descLines.size() * 10 + colorsH + 8;
 
 		boolean hovered = mouseInContent && isInside(mouseX, mouseY, x1 - 2, y, x2 + 2, y + height);
 		if (hovered) {
@@ -440,6 +442,25 @@ public class ParzConfigScreen extends Screen {
 		for (String line : descLines) {
 			graphics.text(font, line, x1 + 2, ny, TEXT_DIM, true);
 			ny += 10;
+		}
+
+		if (toggle.colorKey != null) {
+			// the color of this setting: a row of colors, the chosen one framed
+			int cy = ny + 3;
+			graphics.text(font, "Color:", x1 + 2, cy + 1, TEXT_DIM, true);
+			int cx = x1 + 4 + font.width("Color:") + 4;
+			int chosen = toggle.color() & 0xFFFFFF;
+			for (int rgb : net.parz.config.ConfigModel.PALETTE) {
+				if (cx + SWATCH > x2) {
+					break;
+				}
+				boolean over = mouseInContent && isInside(mouseX, mouseY, cx, cy, cx + SWATCH, cy + SWATCH);
+				graphics.fill(cx - 1, cy - 1, cx + SWATCH + 1, cy + SWATCH + 1, rgb == chosen ? 0xFFFFFFFF : over ? ACCENT : 0xFF0C0412);
+				graphics.fill(cx, cy, cx + SWATCH, cy + SWATCH, 0xFF000000 | rgb);
+				int picked = rgb;
+				contentHits.add(new Hit(cx - 1, cy - 1, cx + SWATCH + 1, cy + SWATCH + 1, () -> toggle.setColor(picked)));
+				cx += SWATCH + 4;
+			}
 		}
 
 		int switchX = x2 - SWITCH_W - 2;
