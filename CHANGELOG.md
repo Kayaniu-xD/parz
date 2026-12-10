@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.196
+
+### New
+- Voidgloom Seraph: Clean Beams (`/pz` > Slayers): in the beam phase every beam is shown as one clean green line from the boss to its end (also through walls) instead of the many swirling particles. Turn it on or off in the Slayers settings.
+- The beams are found from the particles around the boss, so it works for every tier; nothing is sent to the server.
+- `/pz beams` shows what was found (bosses, beams, particles around the boss) and saves it in `config/parz-beams.txt`, in case a beam is not drawn right.
+
 ## 1.0.195
 
 ### Improved

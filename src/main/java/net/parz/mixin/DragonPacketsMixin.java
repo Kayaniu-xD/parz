@@ -20,6 +20,10 @@ public abstract class DragonPacketsMixin {
 		try {
 			DragonMarkers.onParticles(packet);
 			net.parz.slayer.SvenChief.onParticles(packet); // before FPS Boost can drop the particle
+			if (net.parz.slayer.VoidgloomBeams.onParticles(packet)) {
+				ci.cancel(); // a particle of a Voidgloom beam that is drawn as a clean line
+				return;
+			}
 			// FPS Boost: dropped only on the game thread, after the dragon markers have seen the packet
 			if (net.minecraft.client.Minecraft.getInstance().isSameThread() && net.parz.misc.Performance.hideParticles(packet)) {
 				ci.cancel();

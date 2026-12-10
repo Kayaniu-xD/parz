@@ -512,7 +512,7 @@ public final class SvenChief {
 		}
 	}
 
-	private static Object read(Object target, String... names) {
+	static Object read(Object target, String... names) {
 		for (String name : names) {
 			try {
 				return target.getClass().getMethod(name).invoke(target);
@@ -523,7 +523,7 @@ public final class SvenChief {
 		return null;
 	}
 
-	private static double number(Object target, String... names) {
+	static double number(Object target, String... names) {
 		return read(target, names) instanceof Number n ? n.doubleValue() : Double.NaN;
 	}
 

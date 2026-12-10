@@ -67,6 +67,7 @@ public class ParzClient implements ClientModInitializer {
 		DungeonMap.register();
 		DragonMarkers.register();
 		net.parz.slayer.SvenChief.register();
+		net.parz.slayer.VoidgloomBeams.register();
 		net.parz.dungeon.BossStats.register();
 		ModUpdater.checkOnStartup();
 
@@ -92,6 +93,18 @@ public class ParzClient implements ClientModInitializer {
 						}
 						context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] All " + lines.size()
 								+ " lines are saved in config/parz-sven.txt"));
+						return 1;
+					})))
+					.then(ClientCommands.literal("beams").executes(withKey(context -> {
+						List<String> lines = net.parz.slayer.VoidgloomBeams.dump();
+						try {
+							java.nio.file.Files.write(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("parz-beams.txt"), lines);
+						} catch (java.io.IOException ignored) {
+							// the chat lines are enough
+						}
+						for (int i = 0; i < lines.size() && i < 30; i++) {
+							context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + lines.get(i)));
+						}
 						return 1;
 					})))
 					.then(ClientCommands.literal("dungeon").executes(withKey(context -> {
