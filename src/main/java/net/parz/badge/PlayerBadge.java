@@ -3,6 +3,7 @@ package net.parz.badge;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.parz.Debug;
 import net.parz.config.ParzConfigDefinition;
 
@@ -135,6 +136,20 @@ public final class PlayerBadge {
 			}
 		}
 
+		// "Name's SLAYER BOSS": the 's right after a name gets the color of the last letter of the custom name
+		List<int[]> suffixes = new ArrayList<>(); // start, end, rgb
+		for (Match match : matches) {
+			int end = match.end();
+			if (end + 2 <= text.length() && (text.charAt(end) == '\'' || text.charAt(end) == '\u2019')
+					&& Character.toLowerCase(text.charAt(end + 1)) == 's'
+					&& (end + 2 == text.length() || !isNameChar(text.charAt(end + 2)))) {
+				TextColor color = lastColor(badgeAndName(match.name(), legacyColors));
+				if (color != null) {
+					suffixes.add(new int[]{end, end + 2, color.getValue()});
+				}
+			}
+		}
+
 		// the line piece by piece (every piece has its own style): cut it at the names
 		List<String> texts = new ArrayList<>();
 		List<Style> styles = new ArrayList<>();
@@ -154,14 +169,14 @@ public final class PlayerBadge {
 			while (p < piece.length()) {
 				int global = offset + p;
 				if (mi >= matches.size()) {
-					result.append(Component.literal(piece.substring(p)).withStyle(style));
+					appendText(result, piece, p, piece.length(), style, offset, suffixes);
 					p = piece.length();
 					continue;
 				}
 				Match match = matches.get(mi);
 				if (global < match.start()) {
 					int take = Math.min(piece.length() - p, match.start() - global);
-					result.append(Component.literal(piece.substring(p, p + take)).withStyle(style));
+					appendText(result, piece, p, p + take, style, offset, suffixes);
 					p += take;
 				} else {
 					if (!inserted) {
@@ -179,6 +194,39 @@ public final class PlayerBadge {
 			offset += piece.length();
 		}
 		return result;
+	}
+
+	/** Appends piece[from, to) in its style; the parts that are an 's after a name get the color of that name's last letter. */
+	private static void appendText(MutableComponent result, String piece, int from, int to, Style style, int offset, List<int[]> suffixes) {
+		int p = from;
+		while (p < to) {
+			int global = offset + p;
+			int[] inside = null;
+			int nextStart = Integer.MAX_VALUE;
+			for (int[] suffix : suffixes) {
+				if (global >= suffix[0] && global < suffix[1]) {
+					inside = suffix;
+				} else if (suffix[0] > global) {
+					nextStart = Math.min(nextStart, suffix[0]);
+				}
+			}
+			int end = inside != null ? Math.min(to, inside[1] - offset) : (int) Math.min((long) to, (long) nextStart - offset);
+			Style used = inside != null ? style.withColor(TextColor.fromRgb(inside[2])) : style;
+			result.append(Component.literal(piece.substring(p, end)).withStyle(used));
+			p = end;
+		}
+	}
+
+	/** The color of the last letter of a text (null if it has none). */
+	private static TextColor lastColor(Component component) {
+		TextColor[] last = {null};
+		component.visit((style, piece) -> {
+			if (piece.codePoints().anyMatch(Character::isLetterOrDigit)) {
+				last[0] = style.getColor(); // a letter, not a symbol or a bracket after the name
+			}
+			return Optional.empty();
+		}, Style.EMPTY);
+		return last[0];
 	}
 
 	/** Names that were looked at: the result per text object (teams give the same object again and again). */

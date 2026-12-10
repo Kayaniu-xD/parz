@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.195
+
+### Improved
+- Custom Names (`/pz` > General > Custom Names): over slayer bosses ("Name's SLAYER BOSS") the 's after a custom name now has the color of the last letter of the name instead of its old color. The same in the chat and everywhere else a name is followed by 's.
+
 ## 1.0.194
 
 ### New
