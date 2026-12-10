@@ -22,52 +22,73 @@ import org.joml.Vector4f;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * Voidgloom Seraph: the beams of the beam phase as clean lines. The beams are long spirals of dust particles that go out
- * from the boss and turn around it (seen with /pz beams: around the boss there are also many witch, crit, smoke and
- * flame particles, those are not looked at). Where many dust particles lie in one direction from the boss and reach far
- * out, that is a beam. The beam is drawn as one line from the boss
- * to its end (also through walls) and its particles are not shown. Nothing is sent to the server.
+ * Voidgloom Seraph (tier IV): the beams of "Broken Heart Radiation" as clean lines.
+ *
+ * <p>What the phase is (Hypixel SkyBlock wiki): the boss sits still and casts 12 beams, 4 groups of 3 beams that are
+ * 20 blocks long and stacked 1 block on top of each other, the groups at 90° to each other. They start pointing to the
+ * four directions of the compass and turn clockwise, a bit less than three quarters of a turn in 6 seconds (about
+ * 2.25° per tick). They are made of particles (lines of dust and bubbles).
+ *
+ * <p>How it is found: every particle 3 to 24 blocks around the boss is looked at, whatever particle it is. Its direction
+ * from the boss is taken modulo 90°, so the four groups fall on the same angle: the beams are a sharp peak there, all the
+ * other particles around the boss are spread over all angles. From the particles of the peak come the angle, how fast
+ * it turns (so the line keeps up with the beam) and the heights of the stacked beams. The beams are drawn as straight
+ * lines (also through walls) and the particles on them are not shown. Nothing is sent to the server.
  */
 public final class VoidgloomBeams {
 	private static final String BOSS_NAME = "Voidgloom Seraph";
 	private static final double SEARCH_RADIUS = 32;
-	/** Particles closer to the boss than this belong to the boss itself (its portal particles, hits). */
-	private static final double MIN_DISTANCE = 1.0;
-	/** The direction of a beam is found from its particles at least this far out (near the boss a spiral is wide). */
-	private static final double DETECT_DISTANCE = 2.5;
-	private static final double MAX_DISTANCE = 30;
-	private static final double MAX_HEIGHT = 5;
-	/** How long a particle counts (in ticks): the beams turn, so only the newest ones. */
-	private static final int WINDOW_TICKS = 4;
-	private static final int BINS = 120; // 3 degrees each
-	private static final int MIN_PARTICLES = 6;
-	private static final double MIN_LENGTH = 3;
-	private static final double MAX_WIDTH_DEGREES = 40;
-	private static final int MAX_SAMPLES = 6000;
+	private static final double BEAM_LENGTH = 20;
+	/** Particles between these distances (sideways) from the boss are looked at to find the beams. */
+	private static final double DETECT_MIN = 3;
+	private static final double DETECT_MAX = 24;
+	/** Particles on a beam are hidden from this distance on (closer the boss's own particles are left alone). */
+	private static final double HIDE_MIN = 1;
+	private static final double MAX_HEIGHT = 6;
+	private static final int WINDOW_TICKS = 3;
+	private static final double QUARTER = Math.PI / 2;
+	private static final int FOLD_BINS = 90; // 1 degree each, over the 90 degrees between two groups
+	private static final int SMOOTH = 3; // bins on each side
+	private static final int MIN_PEAK = 20; // particles in the peak
+	private static final double PEAK_RATIO = 3.0; // the peak against an even spread
+	private static final double MATCH = Math.toRadians(6);
+	/** Ticks a phase is kept (and turned on) without new particles, so the lines do not flicker. */
+	private static final int HOLD_TICKS = 6;
+	private static final int MAX_SAMPLES = 8000;
 
 	private record Sample(int tick, int boss, double angle, double distance, double y) {
 	}
 
-	/** One beam: from the boss along angle (radians, like atan2(z, x)) to length, its height rises by slope per block. */
-	private record Beam(int boss, double angle, double length, double y0, double slope) {
+	/** The beams of one boss: the angle of one group (the others are 90°, 180°, 270° further), how fast it turns, the heights. */
+	private static final class Phase {
+		double angle;
+		double speed; // radians per tick, positive = clockwise seen from above
+		double lastMeasured;
+		double[] heights = new double[0];
+		int lastSeen = -1000;
+		boolean found;
+		double peakRatio;
+		int peakCount;
 	}
 
 	private static final ArrayDeque<Sample> SAMPLES = new ArrayDeque<>();
 	private static final List<Vec3> BOSSES = new ArrayList<>();
-	private static List<Beam> beams = List.of();
+	private static final List<Phase> PHASES = new ArrayList<>();
 	private static int tick = 0;
 
-	/** For /pz beams: which particles were seen around the boss (type -> count) since it was last asked. */
+	/** For /pz beams: which particles were seen 3+ blocks around the boss (type -> count) since it was last asked. */
 	private static final Map<String, Integer> SEEN = new HashMap<>();
 	/** For /pz beams: the colors of the dust particles around the boss (#RRGGBB -> count). */
 	private static final Map<String, Integer> DUST_COLORS = new HashMap<>();
 	private static int hidden = 0;
+	private static int phasesSeen = 0;
 
 	private static final Matrix4f VIEW_PROJECTION = new Matrix4f();
 	private static Vec3 cameraPos;
@@ -92,7 +113,7 @@ public final class VoidgloomBeams {
 	private static void clear() {
 		SAMPLES.clear();
 		BOSSES.clear();
-		beams = List.of();
+		PHASES.clear();
 	}
 
 	// ---- finding the boss and the beams ----------------------------------------------------------
@@ -109,7 +130,9 @@ public final class VoidgloomBeams {
 		while (!SAMPLES.isEmpty() && SAMPLES.peekFirst().tick() < tick - WINDOW_TICKS) {
 			SAMPLES.pollFirst();
 		}
-		beams = BOSSES.isEmpty() ? List.of() : findBeams();
+		for (int b = 0; b < BOSSES.size(); b++) {
+			update(b, PHASES.get(b));
+		}
 	}
 
 	/** The Voidgloom Seraphs around you: the enderman under each "Voidgloom Seraph" name tag. */
@@ -139,113 +162,151 @@ public final class VoidgloomBeams {
 		}
 		if (found.size() != BOSSES.size()) {
 			SAMPLES.clear(); // the boss numbers of the samples would point to other bosses
+			PHASES.clear();
+			for (int i = 0; i < found.size(); i++) {
+				PHASES.add(new Phase());
+			}
 		}
 		BOSSES.clear();
 		BOSSES.addAll(found);
 	}
 
-	/** The directions from a boss in which many particles lie, reaching far out: the beams. */
-	private static List<Beam> findBeams() {
-		List<Beam> result = new ArrayList<>();
-		for (int b = 0; b < BOSSES.size(); b++) {
-			int[] count = new int[BINS];
-			double[] min = new double[BINS];
-			double[] max = new double[BINS];
-			java.util.Arrays.fill(min, Double.MAX_VALUE);
-			for (Sample sample : SAMPLES) {
-				if (sample.boss() != b || sample.distance() < DETECT_DISTANCE) {
-					continue;
-				}
-				int bin = bin(sample.angle());
-				count[bin]++;
-				min[bin] = Math.min(min[bin], sample.distance());
-				max[bin] = Math.max(max[bin], sample.distance());
-			}
-			boolean[] beamBin = new boolean[BINS];
-			boolean any = false;
-			for (int i = 0; i < BINS; i++) {
-				// a bin counts if it has particles at all, a beam is several bins next to each other with many of them
-				beamBin[i] = count[i] >= 2;
-				any |= beamBin[i];
-			}
-			if (!any) {
-				continue;
-			}
-			// the runs of bins next to each other (around the circle)
-			int start = 0;
-			while (start < BINS && beamBin[start]) {
-				start++;
-			}
-			if (start == BINS) {
-				continue; // particles in every direction: no beam to see
-			}
-			int i = (start + 1) % BINS;
-			for (int steps = 0; steps < BINS; steps++, i = (i + 1) % BINS) {
-				if (!beamBin[i] || beamBin[(i - 1 + BINS) % BINS]) {
-					continue;
-				}
-				int first = i;
-				int width = 0;
-				int total = 0;
-				double lo = Double.MAX_VALUE;
-				double hi = 0;
-				int j = first;
-				while (beamBin[j] && width < BINS) {
-					total += count[j];
-					lo = Math.min(lo, min[j]);
-					hi = Math.max(hi, max[j]);
-					width++;
-					j = (j + 1) % BINS;
-				}
-				if (total < MIN_PARTICLES || hi - lo < MIN_LENGTH || width * 360.0 / BINS > MAX_WIDTH_DEGREES) {
-					continue;
-				}
-				Beam beam = fit(b, first, width);
-				if (beam != null) {
-					result.add(beam);
-				}
-			}
-		}
-		return result;
+	/** The direction modulo 90° (0 .. 90° in radians): the four groups of beams fall on the same value. */
+	private static double fold(double angle) {
+		double f = angle % QUARTER;
+		return f < 0 ? f + QUARTER : f;
 	}
 
-	/** The beam through the particles of these bins: mean direction (the newest particles count more), length, height. */
-	private static Beam fit(int boss, int firstBin, int width) {
+	/** The difference of two folded angles (-45° .. 45°). */
+	private static double foldedDiff(double a, double b) {
+		double d = fold(a) - fold(b);
+		if (d > QUARTER / 2) {
+			d -= QUARTER;
+		} else if (d < -QUARTER / 2) {
+			d += QUARTER;
+		}
+		return d;
+	}
+
+	/** Looks for the beams of one boss in the newest particles and follows them. */
+	private static void update(int boss, Phase phase) {
+		double[] bins = new double[FOLD_BINS];
+		int total = 0;
+		for (Sample sample : SAMPLES) {
+			if (sample.boss() != boss || sample.distance() < DETECT_MIN) {
+				continue;
+			}
+			int bin = (int) (fold(sample.angle()) / QUARTER * FOLD_BINS);
+			bins[Math.max(0, Math.min(FOLD_BINS - 1, bin))]++;
+			total++;
+		}
+		phase.found = false;
+		if (total >= MIN_PEAK) {
+			// the peak: the most particles within +-SMOOTH bins
+			int best = 0;
+			double bestSum = -1;
+			for (int i = 0; i < FOLD_BINS; i++) {
+				double sum = 0;
+				for (int k = -SMOOTH; k <= SMOOTH; k++) {
+					sum += bins[(i + k + FOLD_BINS) % FOLD_BINS];
+				}
+				if (sum > bestSum) {
+					bestSum = sum;
+					best = i;
+				}
+			}
+			double even = total * (2.0 * SMOOTH + 1) / FOLD_BINS;
+			phase.peakRatio = bestSum / Math.max(1e-6, even);
+			phase.peakCount = (int) bestSum;
+			if (bestSum >= MIN_PEAK && phase.peakRatio >= PEAK_RATIO) {
+				double center = (best + 0.5) / FOLD_BINS * QUARTER;
+				refine(boss, phase, center);
+			}
+		}
+		if (!phase.found && tick - phase.lastSeen <= HOLD_TICKS) {
+			phase.angle += phase.speed; // no new particles this tick: the beams keep turning
+		}
+	}
+
+	/** The exact angle (newer particles count more), how fast it turns and the heights, from the particles of the peak. */
+	private static void refine(int boss, Phase phase, double center) {
 		double sin = 0;
 		double cos = 0;
-		double length = 0;
-		double n = 0;
-		double sd = 0;
-		double sy = 0;
-		double sdd = 0;
-		double sdy = 0;
+		List<Double> ys = new ArrayList<>();
 		for (Sample sample : SAMPLES) {
-			if (sample.boss() != boss || sample.distance() < DETECT_DISTANCE || (bin(sample.angle()) - firstBin + BINS) % BINS >= width) {
+			if (sample.boss() != boss || sample.distance() < DETECT_MIN || Math.abs(foldedDiff(sample.angle(), center)) > MATCH) {
 				continue;
 			}
-			double weight = 1 + (sample.tick() - (tick - WINDOW_TICKS)); // newer = heavier: the beam turns
-			sin += Math.sin(sample.angle()) * weight;
-			cos += Math.cos(sample.angle()) * weight;
-			length = Math.max(length, sample.distance());
-			n++;
-			sd += sample.distance();
-			sy += sample.y();
-			sdd += sample.distance() * sample.distance();
-			sdy += sample.distance() * sample.y();
+			double weight = 1 + (sample.tick() - (tick - WINDOW_TICKS));
+			double a4 = fold(sample.angle()) * 4; // a full turn for 90 degrees: the mean works across 0/90
+			sin += Math.sin(a4) * weight;
+			cos += Math.cos(a4) * weight;
+			ys.add(sample.y());
 		}
-		if (n < MIN_PARTICLES) {
-			return null;
+		if (ys.size() < MIN_PEAK / 2) {
+			return;
 		}
-		double varD = sdd / n - (sd / n) * (sd / n);
-		double slope = varD > 0.25 ? (sdy / n - (sd / n) * (sy / n)) / varD : 0;
-		slope = Math.max(-1.5, Math.min(1.5, slope));
-		double y0 = sy / n - slope * (sd / n);
-		return new Beam(boss, Math.atan2(sin, cos), length, y0, slope);
+		double measured = fold(Math.atan2(sin, cos) / 4);
+		// the weighted particles are about one tick old: the beams have turned a bit further since
+		boolean wasOn = tick - phase.lastSeen <= HOLD_TICKS;
+		if (wasOn) {
+			// how far the measured angle moved since the last measurement, per tick
+			double perTick = foldedDiff(measured, phase.lastMeasured) / Math.max(1, tick - phase.lastSeen);
+			perTick = Math.max(Math.toRadians(-6), Math.min(Math.toRadians(6), perTick));
+			phase.speed = phase.speed * 0.7 + perTick * 0.3;
+		} else {
+			phase.speed = 0;
+			phasesSeen++;
+		}
+		phase.lastMeasured = measured;
+		phase.angle = measured + phase.speed;
+		phase.heights = heights(ys);
+		phase.lastSeen = tick;
+		phase.found = true;
 	}
 
-	private static int bin(double angle) {
-		int bin = (int) Math.floor((angle + Math.PI) / (2 * Math.PI) * BINS);
-		return Math.max(0, Math.min(BINS - 1, bin));
+	/** Up to three heights the particles of the beams are at (the beams are stacked 1 block on top of each other). */
+	private static double[] heights(List<Double> ys) {
+		double[] values = ys.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+		double low = values[0];
+		double high = values[values.length - 1];
+		if (high - low < 0.8) {
+			return new double[]{Arrays.stream(values).average().orElse(low)};
+		}
+		// three groups: k-means from the lowest, the middle and the highest
+		double[] centers = {low, values[values.length / 2], high};
+		for (int round = 0; round < 8; round++) {
+			double[] sum = new double[3];
+			int[] count = new int[3];
+			for (double y : values) {
+				int nearest = 0;
+				for (int c = 1; c < 3; c++) {
+					if (Math.abs(y - centers[c]) < Math.abs(y - centers[nearest])) {
+						nearest = c;
+					}
+				}
+				sum[nearest] += y;
+				count[nearest]++;
+			}
+			for (int c = 0; c < 3; c++) {
+				if (count[c] > 0) {
+					centers[c] = sum[c] / count[c];
+				}
+			}
+		}
+		List<Double> result = new ArrayList<>();
+		Arrays.sort(centers);
+		for (double c : centers) {
+			if (result.isEmpty() || c - result.getLast() >= 0.5) {
+				result.add(c);
+			}
+		}
+		return result.stream().mapToDouble(Double::doubleValue).toArray();
+	}
+
+	/** True while the beams of this boss are on (found now or a moment ago). */
+	private static boolean on(Phase phase) {
+		return tick - phase.lastSeen <= HOLD_TICKS && phase.heights.length > 0;
 	}
 
 	/**
@@ -264,41 +325,32 @@ public final class VoidgloomBeams {
 			return false;
 		}
 		ParticleOptions options = SvenChief.read(packet, "getParticle", "particle") instanceof ParticleOptions o ? o : null;
-		boolean dust = options instanceof DustParticleOptions;
 		boolean hide = false;
-		for (int b = 0; b < BOSSES.size(); b++) {
+		for (int b = 0; b < BOSSES.size() && b < PHASES.size(); b++) {
 			Vec3 boss = BOSSES.get(b);
 			double dx = x - boss.x;
 			double dz = z - boss.z;
 			double distance = Math.sqrt(dx * dx + dz * dz);
-			if (distance < MIN_DISTANCE || distance > MAX_DISTANCE || Math.abs(y - boss.y) > MAX_HEIGHT) {
+			if (distance < HIDE_MIN || distance > DETECT_MAX || Math.abs(y - boss.y) > MAX_HEIGHT) {
 				continue;
 			}
-			if (SEEN.size() < 64 && options != null) {
-				Identifier id = BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType());
-				SEEN.merge(id == null ? "?" : id.getPath(), 1, Integer::sum);
-			}
-			if (!dust) {
-				continue; // the beams are dust; the witch, crit, smoke ... particles around the boss are not
-			}
-			org.joml.Vector3f c = ((DustParticleOptions) options).getColor();
-			String hex = String.format("#%02X%02X%02X", Math.round(c.x() * 255), Math.round(c.y() * 255), Math.round(c.z() * 255));
-			if (DUST_COLORS.size() < 32 || DUST_COLORS.containsKey(hex)) {
-				DUST_COLORS.merge(hex, 1, Integer::sum);
-			}
 			double angle = Math.atan2(dz, dx);
-			if (SAMPLES.size() < MAX_SAMPLES) {
-				SAMPLES.addLast(new Sample(tick, b, angle, distance, y));
-			}
-			for (Beam beam : beams) {
-				if (beam.boss() != b || distance > beam.length() + 1.5) {
-					continue;
+			if (distance >= DETECT_MIN) {
+				if (SAMPLES.size() < MAX_SAMPLES) {
+					SAMPLES.addLast(new Sample(tick, b, angle, distance, y));
 				}
-				double diff = Math.abs(Math.IEEEremainder(angle - beam.angle(), 2 * Math.PI));
-				double tolerance = Math.atan2(1.2, distance) + Math.toRadians(6); // the beam is about a block wide and turns
-				double expectedY = beam.y0() + beam.slope() * distance;
-				if (diff <= tolerance && Math.abs(y - expectedY) <= 1.5) {
-					hide = true;
+				count(options);
+			}
+			Phase phase = PHASES.get(b);
+			if (on(phase) && distance <= BEAM_LENGTH + 1.5) {
+				double tolerance = Math.atan2(1.0, distance) + Math.toRadians(5);
+				if (Math.abs(foldedDiff(angle, phase.angle)) <= tolerance) {
+					for (double h : phase.heights) {
+						if (Math.abs(y - h) <= 1.0) {
+							hide = true;
+							break;
+						}
+					}
 				}
 			}
 		}
@@ -308,12 +360,29 @@ public final class VoidgloomBeams {
 		return hide;
 	}
 
+	private static void count(ParticleOptions options) {
+		if (options == null) {
+			return;
+		}
+		Identifier id = BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType());
+		String key = id == null ? "?" : id.getPath();
+		if (SEEN.size() < 64 || SEEN.containsKey(key)) {
+			SEEN.merge(key, 1, Integer::sum);
+		}
+		if (options instanceof DustParticleOptions dust) {
+			org.joml.Vector3f c = dust.getColor();
+			String hex = String.format("#%02X%02X%02X", Math.round(c.x() * 255), Math.round(c.y() * 255), Math.round(c.z() * 255));
+			if (DUST_COLORS.size() < 32 || DUST_COLORS.containsKey(hex)) {
+				DUST_COLORS.merge(hex, 1, Integer::sum);
+			}
+		}
+	}
+
 	// ---- drawing ---------------------------------------------------------------------------------
 
 	private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
 		Minecraft client = Minecraft.getInstance();
-		List<Beam> drawn = beams;
-		if (drawn.isEmpty() || client.level == null || client.player == null || !enabled()) {
+		if (PHASES.isEmpty() || client.level == null || client.player == null || !enabled()) {
 			return;
 		}
 		net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
@@ -321,16 +390,22 @@ public final class VoidgloomBeams {
 		camera.getViewRotationProjectionMatrix(VIEW_PROJECTION);
 		screenW = client.getWindow().getGuiScaledWidth();
 		screenH = client.getWindow().getGuiScaledHeight();
-		for (Beam beam : drawn) {
-			if (beam.boss() >= BOSSES.size()) {
+		float partial = deltaTracker.getGameTimeDeltaPartialTick(false);
+		for (int b = 0; b < BOSSES.size() && b < PHASES.size(); b++) {
+			Phase phase = PHASES.get(b);
+			if (!on(phase)) {
 				continue;
 			}
-			Vec3 boss = BOSSES.get(beam.boss());
-			double cos = Math.cos(beam.angle());
-			double sin = Math.sin(beam.angle());
-			Vec3 from = new Vec3(boss.x, beam.y0(), boss.z);
-			Vec3 to = new Vec3(boss.x + cos * beam.length(), beam.y0() + beam.slope() * beam.length(), boss.z + sin * beam.length());
-			segment(graphics, from, to);
+			Vec3 boss = BOSSES.get(b);
+			double base = phase.angle + phase.speed * partial; // turns smoothly between the ticks
+			for (int group = 0; group < 4; group++) {
+				double angle = base + group * QUARTER;
+				double cos = Math.cos(angle);
+				double sin = Math.sin(angle);
+				for (double h : phase.heights) {
+					segment(graphics, new Vec3(boss.x, h, boss.z), new Vec3(boss.x + cos * BEAM_LENGTH, h, boss.z + sin * BEAM_LENGTH));
+				}
+			}
 		}
 	}
 
@@ -431,13 +506,16 @@ public final class VoidgloomBeams {
 	public static List<String> dump() {
 		List<String> lines = new ArrayList<>();
 		lines.add("setting on: " + ParzConfigDefinition.VOIDGLOOM_BEAMS.isEnabled() + ", Parz features active: " + SkyBlockDetector.featuresActive());
-		lines.add("Voidgloom Seraphs around you: " + BOSSES.size() + ", beams right now: " + beams.size()
-				+ ", particles hidden since the last /pz beams: " + hidden);
-		for (Beam beam : beams) {
-			lines.add(String.format(Locale.ROOT, "beam: direction %.0f°, %.1f blocks long, height %.1f, slope %.2f",
-					Math.toDegrees(beam.angle()), beam.length(), beam.y0(), beam.slope()));
+		lines.add("Voidgloom Seraphs around you: " + BOSSES.size() + ", beam phases seen since the last /pz beams: " + phasesSeen
+				+ ", particles hidden: " + hidden);
+		for (int b = 0; b < BOSSES.size() && b < PHASES.size(); b++) {
+			Phase phase = PHASES.get(b);
+			Vec3 boss = BOSSES.get(b);
+			lines.add(String.format(Locale.ROOT, "boss %d at %.1f %.1f %.1f: beams %s, angle %.0f°, turning %.2f°/tick, heights %s, peak %d particles (%.1fx an even spread)",
+					b + 1, boss.x, boss.y, boss.z, on(phase) ? "ON" : "off", Math.toDegrees(fold(phase.angle)), Math.toDegrees(phase.speed),
+					Arrays.toString(Arrays.stream(phase.heights).map(h -> Math.round(h * 10) / 10.0).toArray()), phase.peakCount, phase.peakRatio));
 		}
-		lines.add("particles seen around the boss since the last /pz beams (type: count):");
+		lines.add("particles seen 3+ blocks around the boss since the last /pz beams (type: count):");
 		SEEN.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue())
 				.forEach(entry -> lines.add("  " + entry.getKey() + ": " + entry.getValue()));
 		lines.add("colors of the dust particles around the boss (color: count):");
@@ -446,6 +524,7 @@ public final class VoidgloomBeams {
 		SEEN.clear();
 		DUST_COLORS.clear();
 		hidden = 0;
+		phasesSeen = 0;
 		return lines;
 	}
 }

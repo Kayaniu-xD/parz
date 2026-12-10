@@ -2,6 +2,14 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.200
+
+### Fixed
+- Voidgloom Seraph: Clean Beams (`/pz` > Slayers): rebuilt for how the beam phase really works (Broken Heart Radiation, tier IV): 12 beams in 4 groups of 3, stacked 1 block on top of each other, 20 blocks long, the groups at 90° to each other, turning clockwise around the boss.
+- The beams are now found by that shape: all four groups point the same way modulo 90°, so they stand out clearly from the other particles around the boss (whatever particle the beams are made of).
+- The lines follow the beams while they turn (also smoothly between ticks), with one line per stacked beam, and the particles on the beams are hidden.
+- `/pz beams` now shows per boss if the beams are on, their angle, how fast they turn, their heights and which particles were seen around the boss.
+
 ## 1.0.199
 
 ### Improved
