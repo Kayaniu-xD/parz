@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
@@ -27,16 +28,19 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Voidgloom Seraph: the beams of the beam phase as clean lines. The beams are long rows of particles that go out from the
- * boss and turn around it. Every particle around a Voidgloom Seraph is looked at (whatever particle it is): where many of
- * them lie in one direction from the boss and reach far out, that is a beam. The beam is drawn as one line from the boss
+ * Voidgloom Seraph: the beams of the beam phase as clean lines. The beams are long spirals of dust particles that go out
+ * from the boss and turn around it (seen with /pz beams: around the boss there are also many witch, crit, smoke and
+ * flame particles, those are not looked at). Where many dust particles lie in one direction from the boss and reach far
+ * out, that is a beam. The beam is drawn as one line from the boss
  * to its end (also through walls) and its particles are not shown. Nothing is sent to the server.
  */
 public final class VoidgloomBeams {
 	private static final String BOSS_NAME = "Voidgloom Seraph";
 	private static final double SEARCH_RADIUS = 32;
 	/** Particles closer to the boss than this belong to the boss itself (its portal particles, hits). */
-	private static final double MIN_DISTANCE = 1.5;
+	private static final double MIN_DISTANCE = 1.0;
+	/** The direction of a beam is found from its particles at least this far out (near the boss a spiral is wide). */
+	private static final double DETECT_DISTANCE = 2.5;
 	private static final double MAX_DISTANCE = 30;
 	private static final double MAX_HEIGHT = 5;
 	/** How long a particle counts (in ticks): the beams turn, so only the newest ones. */
@@ -61,6 +65,8 @@ public final class VoidgloomBeams {
 
 	/** For /pz beams: which particles were seen around the boss (type -> count) since it was last asked. */
 	private static final Map<String, Integer> SEEN = new HashMap<>();
+	/** For /pz beams: the colors of the dust particles around the boss (#RRGGBB -> count). */
+	private static final Map<String, Integer> DUST_COLORS = new HashMap<>();
 	private static int hidden = 0;
 
 	private static final Matrix4f VIEW_PROJECTION = new Matrix4f();
@@ -147,7 +153,7 @@ public final class VoidgloomBeams {
 			double[] max = new double[BINS];
 			java.util.Arrays.fill(min, Double.MAX_VALUE);
 			for (Sample sample : SAMPLES) {
-				if (sample.boss() != b) {
+				if (sample.boss() != b || sample.distance() < DETECT_DISTANCE) {
 					continue;
 				}
 				int bin = bin(sample.angle());
@@ -214,7 +220,7 @@ public final class VoidgloomBeams {
 		double sdd = 0;
 		double sdy = 0;
 		for (Sample sample : SAMPLES) {
-			if (sample.boss() != boss || (bin(sample.angle()) - firstBin + BINS) % BINS >= width) {
+			if (sample.boss() != boss || sample.distance() < DETECT_DISTANCE || (bin(sample.angle()) - firstBin + BINS) % BINS >= width) {
 				continue;
 			}
 			double weight = 1 + (sample.tick() - (tick - WINDOW_TICKS)); // newer = heavier: the beam turns
@@ -257,6 +263,8 @@ public final class VoidgloomBeams {
 		if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(z)) {
 			return false;
 		}
+		ParticleOptions options = SvenChief.read(packet, "getParticle", "particle") instanceof ParticleOptions o ? o : null;
+		boolean dust = options instanceof DustParticleOptions;
 		boolean hide = false;
 		for (int b = 0; b < BOSSES.size(); b++) {
 			Vec3 boss = BOSSES.get(b);
@@ -266,13 +274,21 @@ public final class VoidgloomBeams {
 			if (distance < MIN_DISTANCE || distance > MAX_DISTANCE || Math.abs(y - boss.y) > MAX_HEIGHT) {
 				continue;
 			}
+			if (SEEN.size() < 64 && options != null) {
+				Identifier id = BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType());
+				SEEN.merge(id == null ? "?" : id.getPath(), 1, Integer::sum);
+			}
+			if (!dust) {
+				continue; // the beams are dust; the witch, crit, smoke ... particles around the boss are not
+			}
+			org.joml.Vector3f c = ((DustParticleOptions) options).getColor();
+			String hex = String.format("#%02X%02X%02X", Math.round(c.x() * 255), Math.round(c.y() * 255), Math.round(c.z() * 255));
+			if (DUST_COLORS.size() < 32 || DUST_COLORS.containsKey(hex)) {
+				DUST_COLORS.merge(hex, 1, Integer::sum);
+			}
 			double angle = Math.atan2(dz, dx);
 			if (SAMPLES.size() < MAX_SAMPLES) {
 				SAMPLES.addLast(new Sample(tick, b, angle, distance, y));
-			}
-			if (SEEN.size() < 64 && SvenChief.read(packet, "getParticle", "particle") instanceof ParticleOptions options) {
-				Identifier id = BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType());
-				SEEN.merge(id == null ? "?" : id.getPath(), 1, Integer::sum);
 			}
 			for (Beam beam : beams) {
 				if (beam.boss() != b || distance > beam.length() + 1.5) {
@@ -383,7 +399,11 @@ public final class VoidgloomBeams {
 		lines.add("particles seen around the boss since the last /pz beams (type: count):");
 		SEEN.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue())
 				.forEach(entry -> lines.add("  " + entry.getKey() + ": " + entry.getValue()));
+		lines.add("colors of the dust particles around the boss (color: count):");
+		DUST_COLORS.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue())
+				.forEach(entry -> lines.add("  " + entry.getKey() + ": " + entry.getValue()));
 		SEEN.clear();
+		DUST_COLORS.clear();
 		hidden = 0;
 		return lines;
 	}

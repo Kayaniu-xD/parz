@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.198
+
+### Fixed
+- Voidgloom Seraph: Clean Beams (`/pz` > Slayers): the beams are now found only from the dust particles they are made of. The many witch, crit, smoke and flame particles around the boss mixed everything up before, so beams were not found or too short, and other particles were hidden too.
+- Only dust particles on a beam are hidden now; everything else around the boss stays as it is.
+- `/pz beams` also lists the colors of the dust particles around the boss, to tune the beams further if needed.
+
 ## 1.0.197
 
 ### Improved
