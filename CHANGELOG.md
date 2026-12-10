@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.199
+
+### Improved
+- Voidgloom Seraph: Clean Beams (`/pz` > Slayers): every beam is now one straight, smooth line instead of a row of small squares.
+
 ## 1.0.198
 
 ### Fixed

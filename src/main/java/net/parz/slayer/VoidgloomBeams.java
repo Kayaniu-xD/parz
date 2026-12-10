@@ -360,28 +360,69 @@ public final class VoidgloomBeams {
 		return new Vector4f(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t, from.w + (to.w - from.w) * t);
 	}
 
-	private static int screenX(Vector4f v) {
-		return (int) Math.round((v.x / v.w * 0.5 + 0.5) * screenW);
+	private static double screenX(Vector4f v) {
+		return (v.x / v.w * 0.5 + 0.5) * screenW;
 	}
 
-	private static int screenY(Vector4f v) {
-		return (int) Math.round((0.5 - v.y / v.w * 0.5) * screenH);
+	private static double screenY(Vector4f v) {
+		return (0.5 - v.y / v.w * 0.5) * screenH;
 	}
 
-	/** A line of small squares (2 px thick), only the part on the screen. */
-	private static void line(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2) {
+	/** How thick the line is (in pixels of the HUD). */
+	private static final float THICKNESS = 1.5f;
+
+	/**
+	 * One straight, smooth line: a thin rectangle turned along the line (not a row of squares). Only the part on the
+	 * screen is drawn (a point close behind you is far off the screen).
+	 */
+	private static void line(GuiGraphicsExtractor graphics, double x1, double y1, double x2, double y2) {
+		double[] cut = clipToScreen(x1, y1, x2, y2, -20, -20, screenW + 20, screenH + 20);
+		if (cut == null) {
+			return;
+		}
+		double dx = cut[2] - cut[0];
+		double dy = cut[3] - cut[1];
+		float length = (float) Math.hypot(dx, dy);
+		if (length < 0.5f) {
+			return;
+		}
 		int color = ParzConfigDefinition.VOIDGLOOM_BEAMS.color(); // chosen under the setting in /pz
-		double length = Math.hypot(x2 - x1, y2 - y1);
-		int steps = (int) Math.max(1, Math.min(2000, Math.ceil(length / 1.5)));
-		for (int i = 0; i <= steps; i++) {
-			double t = i / (double) steps;
-			int px = (int) Math.round(x1 + (x2 - x1) * t);
-			int py = (int) Math.round(y1 + (y2 - y1) * t);
-			if (px < -2 || py < -2 || px > screenW + 2 || py > screenH + 2) {
+		var pose = graphics.pose();
+		pose.pushMatrix();
+		pose.translate((float) cut[0], (float) cut[1]);
+		pose.rotate((float) Math.atan2(dy, dx));
+		pose.translate(0f, -THICKNESS / 2f);
+		pose.scale(length / 1000f, THICKNESS);
+		graphics.fill(0, 0, 1000, 1, color); // 1000 x 1 scaled to length x thickness
+		pose.popMatrix();
+	}
+
+	/** The part of the line inside the rectangle (Liang-Barsky), or null if none: {x1, y1, x2, y2}. */
+	private static double[] clipToScreen(double x1, double y1, double x2, double y2, double minX, double minY, double maxX, double maxY) {
+		double dx = x2 - x1;
+		double dy = y2 - y1;
+		double t0 = 0;
+		double t1 = 1;
+		double[] p = {-dx, dx, -dy, dy};
+		double[] q = {x1 - minX, maxX - x1, y1 - minY, maxY - y1};
+		for (int i = 0; i < 4; i++) {
+			if (p[i] == 0) {
+				if (q[i] < 0) {
+					return null;
+				}
 				continue;
 			}
-			graphics.fill(px - 1, py - 1, px + 1, py + 1, color);
+			double t = q[i] / p[i];
+			if (p[i] < 0) {
+				t0 = Math.max(t0, t);
+			} else {
+				t1 = Math.min(t1, t);
+			}
+			if (t0 > t1) {
+				return null;
+			}
 		}
+		return new double[]{x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy};
 	}
 
 	// ---- /pz beams -------------------------------------------------------------------------------
