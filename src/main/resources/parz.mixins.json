@@ -17,6 +17,8 @@
 		"NameTagBadgeMixin",
 		"SidebarBadgeMixin",
 		"ChatBadgeMixin",
+		"ChatComponentAccessor",
+		"ChatCopyMixin",
 		"ArmorLookStateMixin",
 		"ArmorLookExtractMixin",
 		"ArmorLookRenderMixin",

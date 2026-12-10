@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.194
+
+### New
+- Copy chat messages (`/pz` > General > Copy Chat Messages): open the chat and right click on a message to copy the whole message, also when it goes over several lines.
+- Shift + right click copies the message with its color codes, like `&4` for dark red, `&l` for bold and `&r` for normal (colors that are no Minecraft color as `&#RRGGBB`).
+- Names changed by Custom Names are copied as they really are. A short "Copied the message" shows above your hotbar.
+
 ## 1.0.193
 
 ### Fixed
