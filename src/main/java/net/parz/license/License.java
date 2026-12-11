@@ -45,9 +45,9 @@ import java.util.concurrent.TimeUnit;
  */
 public final class License {
 	// the next two lines are rewritten by "gradlew newKey": keep their form
-	private static final long NUMBER = 1L;
+	private static final long NUMBER = 1797025493L;
 	/** SHA-256 of "parz-key-v1:" and the key without its dashes, in capital letters. */
-	private static final String FINGERPRINT = "d9b78c419eb506a4b1c7d1a51288755f8b56895a8efadc0e28a52475cf8c629d";
+	private static final String FINGERPRINT = "2c3209580d21d425550388de71846bfab6375b410e5b118ef5f69b14502584a2";
 
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-key.txt");
 	private static final Path KNOWN = FabricLoader.getInstance().getConfigDir().resolve("parz-key-check.txt");

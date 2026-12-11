@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.202
+
+### Important
+- All keys were reset: every old key (the shared one and personal ones) stopped working, so Parz is locked for everybody until they get a new key.
+- Get yours in the Parz Discord with the bot command `/newkey`, then enter it in the game with `/pz key <key>` or on the lock screen. You only have to do it once.
+
 ## 1.0.201
 
 ### New
