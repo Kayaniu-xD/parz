@@ -246,7 +246,7 @@ public class ParzClient implements ClientModInitializer {
 			}
 			screenToOpen = net.parz.gui.LockScreen::new;
 			context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal(
-					"[Parz] Parz is locked. Enter your key, or use /pz key <key>.").withStyle(net.minecraft.ChatFormatting.RED));
+					"[Parz] Parz is locked. Get your key in our Discord with /newkey, then enter it here or use /pz key <key>.").withStyle(net.minecraft.ChatFormatting.RED));
 			return 0;
 		};
 	}
@@ -332,7 +332,7 @@ public class ParzClient implements ClientModInitializer {
 			return;
 		}
 		client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(replaced || License.outdated()
-						? "[Parz] The key was changed: Parz is locked until you enter the new one. " : "[Parz] Parz is locked. ")
+						? "[Parz] Your key is not valid any more: Parz is locked until you enter a new one (/newkey in our Discord). " : "[Parz] Parz is locked. Get your key in our Discord with /newkey. ")
 				.withStyle(net.minecraft.ChatFormatting.YELLOW)
 				.append(net.minecraft.network.chat.Component.literal("[Click to enter your key]").withStyle(style -> style
 						.withColor(net.minecraft.ChatFormatting.GREEN)

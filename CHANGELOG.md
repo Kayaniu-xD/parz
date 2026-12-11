@@ -2,6 +2,14 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.201
+
+### New
+- Personal keys: every member of the Discord server gets their own key with the new bot command `/newkey` (only you see the answer). Enter it in the game with `/pz key <key>` or on the lock screen; it is saved.
+- One key per player: a new `/newkey` makes your old key stop working. The registry only knows a fingerprint of your key, never the key itself.
+- A personal key keeps working for 30 days without a connection to the registry. If it is replaced, the mod locks and tells you to get a new one.
+- The lock screen and the chat messages now say where to get the key (`/newkey` in the Discord).
+
 ## 1.0.200
 
 ### Fixed

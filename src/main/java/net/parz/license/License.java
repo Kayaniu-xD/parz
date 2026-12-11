@@ -34,6 +34,11 @@ import java.util.concurrent.TimeUnit;
  * wins, whether it came with the mod or from the registry, and it is remembered in config/parz-key-check.txt for times without a
  * connection.
  * <p>
+ * Besides that key every player can have a personal key: the Discord bot makes it with /newkey (one per player, a
+ * new /newkey makes the old one stop working). The registry holds its fingerprint; the mod asks the registry if the
+ * fingerprint of the entered key is one of them (at the start, every few minutes and when a key is entered). A personal
+ * key that was valid stays valid for 30 days without a connection to the registry.
+ * <p>
  * The mod and the registry hold only a fingerprint of the key, never the key itself, so it can't be read out of the jar
  * or the code. (A lock in a mod that runs on the player's computer keeps others from using it, but it can't stop
  * somebody who changes the code or keeps the mod from reaching the registry.)
@@ -52,12 +57,19 @@ public final class License {
 	 * config/parz-registry.txt: anybody could bring an old key back that way.
 	 */
 	private static String announcement = "https://parz-registry.parzmod.workers.dev/key";
+	/** Where the registry says if a personal key (by its fingerprint) is valid. Not movable either. */
+	private static final String USER_CHECK = "https://parz-registry.parzmod.workers.dev/userkey/check";
+	/** "<fingerprint> <time in ms>": the personal key that was valid last and when the registry said so. */
+	private static final Path USER_FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-key-user.txt");
+	private static final long USER_OFFLINE_MS = 30L * 24 * 60 * 60 * 1000;
 
 	private static long number = NUMBER;
 	private static String fingerprint = FINGERPRINT;
 	/** The key in config/parz-key.txt, empty if there is none. */
 	private static String entered = "";
 	private static volatile boolean unlocked = false;
+	/** The entered key is a personal key that the registry has confirmed. */
+	private static boolean userValid = false;
 	/** The mod was unlocked and a new key has locked it; the player has not been told yet. */
 	private static boolean replaced = false;
 	private static HttpClient http;
@@ -94,7 +106,8 @@ public final class License {
 		}
 		entered = read(FILE);
 		replaced = false;
-		unlocked = right(entered);
+		userValid = rememberedUserKey(entered);
+		unlocked = right(entered) || userValid;
 	}
 
 	/** Asks for the current key now and every few minutes from now on. */
@@ -130,7 +143,7 @@ public final class License {
 					}
 				}
 				return null;
-			});
+			}).thenCompose(nothing -> checkPersonalKey());
 		} catch (RuntimeException e) {
 			Debug.log("key", () -> "check: " + e);
 			return CompletableFuture.completedFuture(null);
@@ -146,7 +159,7 @@ public final class License {
 		number = theirs;
 		fingerprint = theirFingerprint;
 		write(KNOWN, theirs + " " + theirFingerprint);
-		boolean now = right(entered);
+		boolean now = right(entered) || userValid;
 		if (unlocked && !now) {
 			replaced = true;
 			ParzClient.LOGGER.info("The key of Parz was changed: the new one has to be entered");
@@ -165,9 +178,102 @@ public final class License {
 		return announcement;
 	}
 
-	/** Asks for the current key first, then unlocks with this one if it is right. */
+	/** Asks for the current key first, then unlocks with this one if it is right (the key of everybody or a personal one). */
 	public static CompletableFuture<Boolean> enter(String key) {
-		return check().thenApply(nothing -> unlock(key));
+		return check().thenCompose(nothing -> {
+			if (key != null && right(key)) {
+				return CompletableFuture.completedFuture(unlock(key));
+			}
+			if (key == null || key.isBlank()) {
+				return CompletableFuture.completedFuture(false);
+			}
+			return askPersonal(fingerprintOf(key)).thenApply(valid -> valid == Boolean.TRUE && acceptPersonal(key));
+		});
+	}
+
+	/** Asks the registry if the key in config/parz-key.txt is a personal key that is valid (and keeps the answer). */
+	private static CompletableFuture<Void> checkPersonalKey() {
+		String key;
+		synchronized (License.class) {
+			if (entered.isBlank() || right(entered)) {
+				return CompletableFuture.completedFuture(null); // nothing personal to ask
+			}
+			key = entered;
+		}
+		return askPersonal(fingerprintOf(key)).thenAccept(valid -> {
+			if (valid == null) {
+				return; // no answer: everything stays as it is
+			}
+			synchronized (License.class) {
+				if (!key.equals(entered)) {
+					return; // another key was entered meanwhile
+				}
+				if (valid) {
+					userValid = true;
+					write(USER_FILE, fingerprintOf(key) + " " + System.currentTimeMillis());
+				} else {
+					if (unlocked && !right(entered)) {
+						replaced = true;
+						ParzClient.LOGGER.info("The personal key of Parz is not valid any more: a new one has to be entered");
+					}
+					userValid = false;
+					try {
+						Files.deleteIfExists(USER_FILE);
+					} catch (Exception ignored) {
+						// the answer of the registry counts first
+					}
+				}
+				unlocked = right(entered) || userValid;
+			}
+		});
+	}
+
+	/** True/false as the registry says about the fingerprint of a personal key, null without an answer. */
+	private static CompletableFuture<Boolean> askPersonal(String fingerprint) {
+		try {
+			HttpRequest request = HttpRequest.newBuilder(URI.create(USER_CHECK))
+					.timeout(Duration.ofSeconds(6))
+					.header("User-Agent", "ParzMod")
+					.header("Content-Type", "application/json")
+					.POST(HttpRequest.BodyPublishers.ofString("{\"fingerprint\":\"" + fingerprint + "\"}")).build();
+			return client().sendAsync(request, HttpResponse.BodyHandlers.ofString()).handle((response, error) -> {
+				if (error != null || response.statusCode() != 200) {
+					return null;
+				}
+				try {
+					return JsonParser.parseString(response.body()).getAsJsonObject().get("valid").getAsBoolean();
+				} catch (RuntimeException e) {
+					Debug.log("key", () -> "the registry's answer about a personal key could not be read: " + e);
+					return null;
+				}
+			});
+		} catch (RuntimeException e) {
+			Debug.log("key", () -> "check of a personal key: " + e);
+			return CompletableFuture.completedFuture(null);
+		}
+	}
+
+	/** Unlocks with a personal key that the registry has just confirmed, and saves it. */
+	private static synchronized boolean acceptPersonal(String key) {
+		entered = key.trim().toUpperCase(Locale.ROOT);
+		userValid = true;
+		unlocked = true;
+		replaced = false;
+		write(FILE, entered);
+		write(USER_FILE, fingerprintOf(entered) + " " + System.currentTimeMillis());
+		return true;
+	}
+
+	/** True if the personal key was confirmed by the registry not too long ago (for the start without a connection). */
+	private static boolean rememberedUserKey(String key) {
+		if (key.isBlank()) {
+			return false;
+		}
+		String[] parts = read(USER_FILE).split("\\s+");
+		if (parts.length != 2 || !parts[1].matches("\\d{1,18}")) {
+			return false;
+		}
+		return parts[0].equals(fingerprintOf(key)) && System.currentTimeMillis() - Long.parseLong(parts[1]) < USER_OFFLINE_MS;
 	}
 
 	/** Unlocks the mod and saves the key, if it is the current one (as far as it is known). */
@@ -185,7 +291,8 @@ public final class License {
 
 	/** True if the key was saved, so it is still there after a restart. */
 	public static synchronized boolean saved() {
-		return right(read(FILE));
+		String saved = read(FILE);
+		return right(saved) || userValid && !saved.isBlank() && fingerprintOf(saved).equals(fingerprintOf(entered));
 	}
 
 	private static boolean right(String key) {

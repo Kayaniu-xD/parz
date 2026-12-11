@@ -12,6 +12,10 @@
 //                      of wrangler.toml (written by "gradlew newKey") and of the storage (written by POST /key)
 //   POST /key         a new key, made in the game with /pz newkey; only for the Minecraft account ADMIN_NAME, proven
 //                      by what Mojang has signed for that account (see makeKey)
+//   POST /userkey     {"discordId", "discordName", "fingerprint"}   a personal key of a player, made by the Discord bot
+//                      with /newkey; only with the secret BOT_SECRET (Authorization: Bearer ...). A player has one key:
+//                      a new one replaces the old one. Only the fingerprint is stored, never the key.
+//   POST /userkey/check {"fingerprint"} -> {"valid": true|false}   asked by the mod for the key the player entered
 //
 // The mod registers itself every 3 minutes while you are in a world (and at once when you change your name
 // format or armor) and reads the list every minute. The Worker keeps the list in memory for 30 seconds, so it does
@@ -303,6 +307,61 @@ async function makeKey(request, env) {
 	return answerKey(200, { number, fingerprint });
 }
 
+// ---- personal keys of the players (made by the Discord bot with /newkey) ---------------------
+
+const DISCORD_ID = /^[0-9]{5,25}$/;
+
+// the same comparison time whatever the first wrong character is
+function sameText(a, b) {
+	const x = encode(String(a));
+	const y = encode(String(b));
+	let diff = x.length ^ y.length;
+	for (let i = 0; i < Math.max(x.length, y.length); i++) {
+		diff |= (x[i] || 0) ^ (y[i] || 0);
+	}
+	return diff === 0;
+}
+
+async function readFingerprint(request) {
+	let body;
+	try {
+		const text = await request.text();
+		body = text.length > 4096 ? null : JSON.parse(text);
+	} catch (e) {
+		body = null;
+	}
+	return isObject(body) ? body : null;
+}
+
+async function issueUserKey(request, env) {
+	const secret = String(env.BOT_SECRET || "");
+	if (!secret || !sameText(request.headers.get("authorization") || "", "Bearer " + secret)) {
+		return answerKey(403, { error: "not allowed" });
+	}
+	const body = await readFingerprint(request);
+	if (!body || typeof body.fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(body.fingerprint)
+		|| typeof body.discordId !== "string" || !DISCORD_ID.test(body.discordId)) {
+		return answerKey(400, { error: "bad request" });
+	}
+	const name = String(body.discordName || "").slice(0, 64);
+	const old = await env.USERS.get("ud:" + body.discordId);
+	if (old && old !== body.fingerprint) {
+		await env.USERS.delete("uk:" + old); // one key per player: the old one stops working
+	}
+	await env.USERS.put("uk:" + body.fingerprint, JSON.stringify({ discordId: body.discordId, name, at: Date.now() }));
+	await env.USERS.put("ud:" + body.discordId, body.fingerprint);
+	return answerKey(200, { ok: true });
+}
+
+async function checkUserKey(request, env) {
+	const body = await readFingerprint(request);
+	if (!body || typeof body.fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(body.fingerprint)) {
+		return answerKey(400, { error: "bad request" });
+	}
+	const found = await env.USERS.get("uk:" + body.fingerprint, { cacheTtl: 60 });
+	return answerKey(200, { valid: found !== null });
+}
+
 const json = (body) => new Response(body, {
 	headers: { "content-type": "application/json", "cache-control": "public, max-age=30" }
 });
@@ -317,6 +376,13 @@ export default {
 		}
 		if (url.pathname === "/key" && request.method === "POST") {
 			return makeKey(request, env);
+		}
+
+		if (url.pathname === "/userkey" && request.method === "POST") {
+			return issueUserKey(request, env);
+		}
+		if (url.pathname === "/userkey/check" && request.method === "POST") {
+			return checkUserKey(request, env);
 		}
 
 		if (url.pathname === "/looks" && request.method === "POST") {
