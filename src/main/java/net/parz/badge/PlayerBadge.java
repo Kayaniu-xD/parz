@@ -234,7 +234,8 @@ public final class PlayerBadge {
 
 	/**
 	 * applyInText, remembered per text object: for the lines of SkyHanni's tab list, which are asked for in every
-	 * frame.
+	 * frame. The name is put in at the moment the line is drawn, so it keeps its real colors (like in the chat) and
+	 * is not cut down to the 16 Minecraft colors.
 	 */
 	public static synchronized Component applyInTextCached(Component original) {
 		if (original == null) {
@@ -248,7 +249,7 @@ public final class PlayerBadge {
 		if (LINE_CACHE.size() > 600) {
 			LINE_CACHE.clear();
 		}
-		Component result = applyInText(original);
+		Component result = replaceNames(original, 1, false);
 		LINE_CACHE.put(original, new Object[]{version, result});
 		return result;
 	}

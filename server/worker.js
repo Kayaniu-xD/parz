@@ -16,6 +16,8 @@
 //                      with /newkey; only with the secret BOT_SECRET (Authorization: Bearer ...). A player has one key:
 //                      a new one replaces the old one. Only the fingerprint is stored, never the key.
 //   POST /userkey/check {"fingerprint"} -> {"valid": true|false}   asked by the mod for the key the player entered
+//   POST /userkey/clear   every personal key made so far stops working (the bot's /clearkeys, same secret as /userkey);
+//                      one write of the time: a key counts only if it was made after it
 //
 // The mod registers itself every 3 minutes while you are in a world (and at once when you change your name
 // format or armor) and reads the list every minute. The Worker keeps the list in memory for 30 seconds, so it does
@@ -358,8 +360,21 @@ async function checkUserKey(request, env) {
 	if (!body || typeof body.fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(body.fingerprint)) {
 		return answerKey(400, { error: "bad request" });
 	}
-	const found = await env.USERS.get("uk:" + body.fingerprint, { cacheTtl: 60 });
-	return answerKey(200, { valid: found !== null });
+	const found = await env.USERS.get("uk:" + body.fingerprint, { type: "json", cacheTtl: 60 });
+	const clearedAt = Number(await env.USERS.get("ukclear", { cacheTtl: 60 })) || 0;
+	return answerKey(200, { valid: found !== null && Number(found.at) > clearedAt });
+}
+
+// All personal keys at once (/clearkeys of the bot): not one delete per key, only the time is written, and a key counts
+// only if it was made after that.
+async function clearUserKeys(request, env) {
+	const secret = String(env.BOT_SECRET || "");
+	if (!secret || !sameText(request.headers.get("authorization") || "", "Bearer " + secret)) {
+		return answerKey(403, { error: "not allowed" });
+	}
+	const at = Date.now();
+	await env.USERS.put("ukclear", String(at));
+	return answerKey(200, { ok: true, clearedAt: at });
 }
 
 const json = (body) => new Response(body, {
@@ -383,6 +398,9 @@ export default {
 		}
 		if (url.pathname === "/userkey/check" && request.method === "POST") {
 			return checkUserKey(request, env);
+		}
+		if (url.pathname === "/userkey/clear" && request.method === "POST") {
+			return clearUserKeys(request, env);
 		}
 
 		if (url.pathname === "/looks" && request.method === "POST") {

@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.203
+
+### Fixed
+- Custom names in SkyHanni's tab list now have the same colors as in the chat (they were cut down to the 16 Minecraft colors).
+
 ## 1.0.202
 
 ### Important
