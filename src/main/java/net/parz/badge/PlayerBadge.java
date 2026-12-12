@@ -254,6 +254,46 @@ public final class PlayerBadge {
 		return result;
 	}
 
+	/** /pz tab: what the tab list shows for every entry and what Parz makes of it (to find why a name is not changed). */
+	public static List<String> dumpTab() {
+		List<String> lines = new ArrayList<>();
+		net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+		lines.add("Custom Names " + (enabled() ? "ON" : "off") + ", Parz users known: " + ModUsers.names().size());
+		if (client.getConnection() == null) {
+			lines.add("not connected");
+			return lines;
+		}
+		for (net.minecraft.client.multiplayer.PlayerInfo info : client.getConnection().getOnlinePlayers()) {
+			Component shown = info.getTabListDisplayName();
+			String profile = info.getProfile().name();
+			String text = shown == null ? "" : shown.getString();
+			String lower = text.toLowerCase(Locale.ROOT);
+			List<String> known = new ArrayList<>();
+			for (String candidate : ModUsers.names()) {
+				if (lower.contains(candidate) || candidate.equalsIgnoreCase(profile)) {
+					known.add(candidate);
+				}
+			}
+			if (known.isEmpty()) {
+				continue;
+			}
+			StringBuilder escaped = new StringBuilder();
+			text.codePoints().forEach(cp -> escaped.append(cp < 32 || cp > 126 ? String.format("\\u%04X", cp) : String.valueOf((char) cp)));
+			String result;
+			try {
+				Component byProfile = shown == null ? null : apply(profile, shown, true);
+				Component inText = shown == null ? null : applyInText(shown);
+				result = "byProfile=" + (byProfile == null ? "-" : byProfile == shown ? "same" : "'" + byProfile.getString() + "'")
+						+ " inText=" + (inText == null ? "-" : inText == shown ? "same" : "'" + inText.getString() + "'");
+			} catch (RuntimeException e) {
+				result = "ERROR " + e;
+			}
+			lines.add("profile=" + profile + " user=" + ModUsers.isUser(profile) + " known=" + known
+					+ " text='" + escaped + "' " + result);
+		}
+		return lines;
+	}
+
 	private static boolean isNameChar(char c) {
 		return Character.isLetterOrDigit(c) || c == '_';
 	}

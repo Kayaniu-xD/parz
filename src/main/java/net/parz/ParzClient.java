@@ -107,6 +107,20 @@ public class ParzClient implements ClientModInitializer {
 						}
 						return 1;
 					})))
+					.then(ClientCommands.literal("tab").executes(withKey(context -> {
+						List<String> lines = net.parz.badge.PlayerBadge.dumpTab();
+						try {
+							java.nio.file.Files.write(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("parz-tab.txt"), lines);
+						} catch (java.io.IOException ignored) {
+							// the chat lines are enough
+						}
+						for (int i = 0; i < lines.size() && i < 20; i++) {
+							context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + lines.get(i)));
+						}
+						context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] All " + lines.size()
+								+ " lines are saved in config/parz-tab.txt"));
+						return 1;
+					})))
 					.then(ClientCommands.literal("dungeon").executes(withKey(context -> {
 							List<String> lines = new ArrayList<>(net.parz.dungeon.DungeonMap.debug(Minecraft.getInstance()));
 							lines.addAll(net.parz.dungeon.DragonMarkers.debug(Minecraft.getInstance()));

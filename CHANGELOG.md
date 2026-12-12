@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.205
+
+### New
+- /pz tab: writes what the tab list shows for the Parz users and what the mod makes of it (config/parz-tab.txt), to find out why a custom name is not changed in the tab.
+
 ## 1.0.204
 
 ### New
