@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.206
+
+### New
+- Mob Names: give mobs a name of your own, like the Diana mobs. /pz mobname add Minos Inquisitor = Mini replaces the words in the name tag over the mob (level and health stay), only on your screen.
+- /pz mobname list, remove <name> and clear manage your mob names; "&c" style color codes work in the new name. Switch it off in General: Mob Names.
+
 ## 1.0.205
 
 ### New

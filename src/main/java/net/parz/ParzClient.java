@@ -57,6 +57,7 @@ public class ParzClient implements ClientModInitializer {
 		net.parz.fishing.TrophyFrogs.register();
 		net.parz.badge.BadgeConfig.load();
 		net.parz.badge.BadgePresets.load();
+		net.parz.misc.MobNames.load();
 		net.parz.armor.ArmorConfig.register();
 		net.parz.item.ItemLooks.load();
 		net.parz.badge.ModUsers.register();
@@ -107,6 +108,38 @@ public class ParzClient implements ClientModInitializer {
 						}
 						return 1;
 					})))
+					.then(ClientCommands.literal("mobname")
+							.then(ClientCommands.literal("add").then(ClientCommands.argument("rule", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(withKey(context -> {
+								String rule = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "rule");
+								int split = rule.indexOf('=');
+								if (split < 0) {
+									context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] Use: /pz mobname add Old Name = New Name"));
+									return 0;
+								}
+								String error = net.parz.misc.MobNames.put(rule.substring(0, split), rule.substring(split + 1));
+								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + (error != null ? error
+										: "\"" + rule.substring(0, split).trim() + "\" is now shown as \"" + rule.substring(split + 1).trim() + "\"")));
+								return error == null ? 1 : 0;
+							}))))
+							.then(ClientCommands.literal("remove").then(ClientCommands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(withKey(context -> {
+								boolean removed = net.parz.misc.MobNames.remove(com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name"));
+								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + (removed ? "Removed." : "There is no mob name like that.")));
+								return removed ? 1 : 0;
+							}))))
+							.then(ClientCommands.literal("clear").executes(withKey(context -> {
+								net.parz.misc.MobNames.clear();
+								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] All mob names removed."));
+								return 1;
+							})))
+							.then(ClientCommands.literal("list").executes(withKey(context -> {
+								List<net.parz.misc.MobNames.Rule> rules = net.parz.misc.MobNames.list();
+								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + (rules.isEmpty()
+										? "No mob names yet. Add one: /pz mobname add Minos Inquisitor = Mini" : rules.size() + " mob name(s):")));
+								for (net.parz.misc.MobNames.Rule rule : rules) {
+									context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + rule.from + " -> " + rule.to));
+								}
+								return 1;
+							}))))
 					.then(ClientCommands.literal("tab").executes(withKey(context -> {
 						List<String> lines = net.parz.badge.PlayerBadge.dumpTab();
 						try {

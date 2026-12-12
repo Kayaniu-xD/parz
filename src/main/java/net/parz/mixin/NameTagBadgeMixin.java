@@ -19,7 +19,7 @@ public abstract class NameTagBadgeMixin {
 			if (entity instanceof Player player) {
 				cir.setReturnValue(PlayerBadge.apply(player.getGameProfile().name(), cir.getReturnValue()));
 			} else if (entity.hasCustomName()) {
-				cir.setReturnValue(PlayerBadge.applyInSlayerTag(cir.getReturnValue()));
+				cir.setReturnValue(net.parz.misc.MobNames.apply(PlayerBadge.applyInSlayerTag(cir.getReturnValue())));
 			}
 		} catch (RuntimeException ignored) {
 			// the name stays as it is

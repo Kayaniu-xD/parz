@@ -68,6 +68,12 @@ public final class ParzConfigDefinition {
 		TITLE_FABRIC.exclusiveWith = TITLE_VANILLA;
 	}
 
+	public static final Toggle MOB_NAMES = GENERAL.toggle(
+			"general.mob_names",
+			"Mob Names",
+			"Your own names for mobs, like the Diana mobs: /pz mobname add Minos Inquisitor = Mini replaces the words in the name tag over the mob (health and level stay). &c style color codes work in the new name. Only on your screen.",
+			true);
+
 	public static final Toggle CUSTOM_NAMES = GENERAL.toggle(
 			"general.custom_names",
 			"Custom Names",
