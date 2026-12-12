@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.204
+
+### New
+- Custom Names: the color code of the selected letter (#RRGGBB) is now a text box, so you can type the code instead of using the wheel.
+
 ## 1.0.203
 
 ### Fixed

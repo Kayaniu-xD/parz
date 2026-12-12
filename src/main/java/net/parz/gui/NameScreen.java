@@ -35,6 +35,10 @@ public class NameScreen extends Screen {
 	private boolean json;
 	private EditBox textBox;
 	private EditBox jsonBox;
+	/** The color code of the selected letter, can be typed (#RRGGBB). */
+	private EditBox hexBox;
+	/** True while the program itself writes into the hex box (then the typing is not read). */
+	private boolean writingHex = false;
 	private Button modeButton;
 	private Button allButton;
 	private Button toJsonButton;
@@ -120,13 +124,19 @@ public class NameScreen extends Screen {
 
 		ensureWheelTexture();
 		allButton = Button.builder(Component.literal("Color of ALL letters"), b -> {
-			baseColor = hex(currentRgb());
+			baseColor = hex(shownRgb());
 			for (int i = 0; i < unitColors.size(); i++) {
 				unitColors.set(i, "");
 			}
 			lastSignature = "";
 		}).bounds(px + 128, py + 218, 150, 20).build();
 		this.addRenderableWidget(allButton);
+
+		hexBox = new EditBox(this.font, px + 164, py + 177, 66, 18, Component.literal("color code"));
+		hexBox.setMaxLength(7);
+		hexBox.setValue(hex(shownRgb()));
+		hexBox.setResponder(this::onHexTyped);
+		this.addRenderableWidget(hexBox);
 
 		jsonBox = new EditBox(this.font, x, py + 68, PANEL_W - 28, 18, Component.literal("json"));
 		jsonBox.setMaxLength(1500);
@@ -174,6 +184,7 @@ public class NameScreen extends Screen {
 		setShown(toJsonButton, editor && !json);
 		setShown(textBox, editor && !json);
 		setShown(allButton, editor && !json);
+		setShown(hexBox, editor && !json);
 		setShown(jsonBox, editor && json);
 		setShown(saveButton, editor);
 		setShown(resetButton, editor);
@@ -245,6 +256,30 @@ public class NameScreen extends Screen {
 		}
 		selected = Math.max(0, Math.min(selected, units.size() - 1));
 		lastSignature = "";
+	}
+
+	/** A color code was typed: with 6 digits it becomes the color of the selected letter (exactly as typed). */
+	private void onHexTyped(String text) {
+		if (writingHex) {
+			return;
+		}
+		int rgb = BadgeFormat.parseColor(text);
+		if (rgb < 0 || selected < 0 || selected >= unitColors.size()) {
+			return;
+		}
+		float[] hsv = rgbToHsv(rgb);
+		hue = hsv[0];
+		sat = hsv[1];
+		val = hsv[2];
+		unitColors.set(selected, hex(rgb));
+		lastSignature = "";
+	}
+
+	/** The color of the selected letter as it really is (a typed code stays exact, the wheel may round by one). */
+	private int shownRgb() {
+		String own = selected >= 0 && selected < unitColors.size() ? unitColors.get(selected) : "";
+		int rgb = BadgeFormat.parseColor(own.isEmpty() ? baseColor : own);
+		return rgb >= 0 ? rgb : currentRgb();
 	}
 
 	/** The picked color goes to the selected letter. */
@@ -430,6 +465,14 @@ public class NameScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		TooltipStyle.panel(graphics, px, py, px + PANEL_W, py + PANEL_H);
+		if (hexBox != null && !hexBox.isFocused()) {
+			String wanted = hex(shownRgb());
+			if (!wanted.equals(hexBox.getValue())) {
+				writingHex = true;
+				hexBox.setValue(wanted);
+				writingHex = false;
+			}
+		}
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
 		updatePreview();
 
@@ -520,10 +563,9 @@ public class NameScreen extends Screen {
 		int tx = px + 128;
 		String letter = selected >= 0 && selected < units.size() ? units.get(selected) : "";
 		graphics.text(font, "Selected letter: " + (letter.equals("{name}") ? "name" : letter), tx, wy, 0xFF9A9AA6, true);
-		graphics.fill(tx, wy + 14, tx + 28, wy + 42, 0xFF000000 | currentRgb());
+		graphics.fill(tx, wy + 14, tx + 28, wy + 42, 0xFF000000 | shownRgb());
 		graphics.outline(tx, wy + 14, 28, 28, 0xFFFFFFFF);
-		graphics.text(font, hex(currentRgb()), tx + 36, wy + 24, 0xFFFFFFFF, true);
-		graphics.text(font, "Click the wheel, drag the bar for dark", tx, wy + 48, 0xFF70707C, false);
+		graphics.text(font, "Wheel, bar (dark) or type the code", tx, wy + 48, 0xFF70707C, false);
 	}
 
 	/** Every letter in a small box in its own color; the selected one has a bright frame. */
@@ -571,6 +613,7 @@ public class NameScreen extends Screen {
 				int[] cell = cells.get(i);
 				if (event.x() >= cell[0] && event.x() < cell[0] + cell[2] && event.y() >= cell[1] && event.y() < cell[1] + cell[3]) {
 					selected = i;
+					this.setFocused(null);
 					showColorOfSelected();
 					return true;
 				}
@@ -582,11 +625,13 @@ public class NameScreen extends Screen {
 			double dy = event.y() - (wheelY() + radius);
 			if (dx * dx + dy * dy <= radius * radius) {
 				dragTarget = 1;
+				this.setFocused(null);
 				pick(1, event.x(), event.y());
 				return true;
 			}
 			if (event.x() >= barX() && event.x() < barX() + 10 && event.y() >= wheelY() && event.y() < wheelY() + WHEEL) {
 				dragTarget = 2;
+				this.setFocused(null);
 				pick(2, event.x(), event.y());
 				return true;
 			}
