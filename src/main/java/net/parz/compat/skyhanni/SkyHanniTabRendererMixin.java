@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /** The custom name in a line of SkyHanni's compact tab list, put in at the moment it is drawn (next to the head). */
 @Pseudo
-@Mixin(targets = "at.hannibal2.skyhanni.features.misc.compacttablist.TabListRenderer", remap = false)
+@Mixin(value = {}, targets = "at.hannibal2.skyhanni.features.misc.compacttablist.TabListRenderer", remap = false, priority = 5000)
 public class SkyHanniTabRendererMixin {
 	@ModifyArg(method = "drawColumns", index = 1, at = @At(value = "INVOKE",
 			target = "Lat/hannibal2/skyhanni/utils/GuiRenderUtils;drawString$default(Lat/hannibal2/skyhanni/utils/GuiRenderUtils;Lnet/minecraft/network/chat/Component;FFIZILjava/lang/Object;)V"))

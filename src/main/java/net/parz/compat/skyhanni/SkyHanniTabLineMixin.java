@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /** The width of a line of SkyHanni's compact tab list with the custom name in it, so the columns are wide enough. */
 @Pseudo
-@Mixin(targets = "at.hannibal2.skyhanni.features.misc.compacttablist.TabLine", remap = false)
+@Mixin(value = {}, targets = "at.hannibal2.skyhanni.features.misc.compacttablist.TabLine", remap = false, priority = 5000)
 public abstract class SkyHanniTabLineMixin {
 	@Shadow
 	public abstract Component getComponent();

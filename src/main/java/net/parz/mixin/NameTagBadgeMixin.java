@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** The [H] badge above the head of a player, and the name in "Spawned by: Name" above a slayer boss. */
-@Mixin(EntityRenderer.class)
+@Mixin(value = EntityRenderer.class, priority = 5000)
 public abstract class NameTagBadgeMixin {
 	@Inject(method = "getNameTag", at = @At("RETURN"), cancellable = true)
 	private void parz$badge(Entity entity, CallbackInfoReturnable<Component> cir) {

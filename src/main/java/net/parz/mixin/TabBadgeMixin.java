@@ -20,7 +20,7 @@ import java.util.WeakHashMap;
  * are made up, the text "[550] Pay2Loze" is only the display name), so the name is looked for in the text. The result
  * is remembered per entry, because the tab list asks for every name in every frame.
  */
-@Mixin(PlayerTabOverlay.class)
+@Mixin(value = PlayerTabOverlay.class, priority = 5000)
 public abstract class TabBadgeMixin {
 	/** What was made of the display name of an entry (result null = the name stays as it is). */
 	private record Cached(Component displayName, int version, Component result) {

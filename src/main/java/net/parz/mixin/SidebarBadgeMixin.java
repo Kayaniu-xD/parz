@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * Only the line that is DRAWN is changed, never the scoreboard itself: other mods read the teams from it (dungeon
  * maps) and need the real names.
  */
-@Mixin(Hud.class)
+@Mixin(value = Hud.class, priority = 5000)
 public class SidebarBadgeMixin {
 	@WrapOperation(method = "lambda$displayScoreboardSidebar$1", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/scores/PlayerTeam;formatNameForTeam(Lnet/minecraft/world/scores/Team;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent;"))
