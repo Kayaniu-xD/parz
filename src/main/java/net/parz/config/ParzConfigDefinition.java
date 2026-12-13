@@ -161,12 +161,6 @@ public final class ParzConfigDefinition {
 			"In the Sven Packmaster tier V fight the boss hides in one of the four chiefs (Warrior, Ranger, Howling, Explosive Wolf); only its name tag shows which. The chief with your boss inside is marked with a green box and a line from the middle of your screen, also through walls. Only your own fight is marked. Read from the mobs and name tags around you; nothing is sent to the server.",
 			true);
 
-	public static final Toggle VOIDGLOOM_BEAMS = SLAYERS.toggle(
-			"slayers.voidgloom_beams",
-			"Voidgloom Seraph: Clean Beams",
-			"In the beam phase of the Voidgloom Seraph (Enderman slayer) every beam is shown as one clean line from the boss to its end, also through walls, instead of the many particles. Pick the color of the line below. Found by reading the particles around the boss; nothing is sent to the server. /pz beams shows what was found.",
-			true).withColor("slayers.voidgloom_beams.color", 0x55FF55);
-
 	// ---- Performance ---------------------------------------------------------------------
 	public static final Category PERFORMANCE = category("Performance", "Makes the game run smoother.");
 
