@@ -122,6 +122,20 @@ public final class MobNames {
 		return removed;
 	}
 
+	/** Replaces all rules (from the registry). */
+	public static void replaceAll(List<Rule> next) {
+		List<Rule> clean = new ArrayList<>();
+		for (Rule rule : next) {
+			if (rule != null && rule.from != null && rule.to != null && !rule.from.isBlank()
+					&& rule.from.length() <= MAX_FROM && rule.to.length() <= MAX_TO && clean.size() < MAX_RULES) {
+				clean.add(rule);
+			}
+		}
+		rules = clean;
+		compiled = null;
+		write();
+	}
+
 	public static void clear() {
 		rules = List.of();
 		compiled = null;

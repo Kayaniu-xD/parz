@@ -92,6 +92,23 @@ public final class BadgePresets {
 		write();
 	}
 
+	/** Replaces all presets (from the registry); the ones that are not valid are left out. */
+	public static void replaceAll(List<Preset> next) {
+		List<Preset> clean = new ArrayList<>();
+		for (Preset preset : next) {
+			try {
+				if (preset != null && preset.name != null && preset.data != null && clean.size() < MAX_PRESETS) {
+					BadgeConfig.compute(preset.data);
+					clean.add(preset);
+				}
+			} catch (IllegalArgumentException ignored) {
+				// an invalid look is skipped
+			}
+		}
+		presets = clean;
+		write();
+	}
+
 	public static void remove(int index) {
 		if (index >= 0 && index < presets.size()) {
 			presets.remove(index);

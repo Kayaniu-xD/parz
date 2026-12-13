@@ -77,6 +77,14 @@ public final class License {
 	private License() {
 	}
 
+	/** The fingerprint of the personal key that is in use (confirmed by the registry), null for the shared key or none. */
+	public static synchronized String personalFingerprint() {
+		if (!userValid || entered.isBlank() || right(entered)) {
+			return null;
+		}
+		return fingerprintOf(entered);
+	}
+
 	/** True while the saved key is the current one. */
 	public static boolean unlocked() {
 		return unlocked;

@@ -63,6 +63,7 @@ public final class ModUsers {
 		} catch (Exception e) {
 			Debug.log("badge", () -> "registry: " + e);
 		}
+		NameSync.tick(); // the custom names for the personal key (never throws)
 	}
 
 	/** You changed how your name looks: it is sent to the registry at once and the tab list is drawn again. */

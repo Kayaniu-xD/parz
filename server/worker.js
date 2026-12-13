@@ -16,6 +16,8 @@
 //                      with /newkey; only with the secret BOT_SECRET (Authorization: Bearer ...). A player has one key:
 //                      a new one replaces the old one. Only the fingerprint is stored, never the key.
 //   POST /userkey/check {"fingerprint"} -> {"valid": true|false}   asked by the mod for the key the player entered
+//   POST /userkey/data/get {"fingerprint"} -> {"data": {...}|null, "at"}   the custom names saved for this personal key
+//   POST /userkey/data/put {"fingerprint","data"} -> {"ok": true, "at"}    saves them (max 60 KB); /newkey takes them along
 //   POST /userkey/clear   every personal key made so far stops working (the bot's /clearkeys, same secret as /userkey);
 //                      one write of the time: a key counts only if it was made after it
 //
@@ -324,11 +326,11 @@ function sameText(a, b) {
 	return diff === 0;
 }
 
-async function readFingerprint(request) {
+async function readFingerprint(request, limit = 4096) {
 	let body;
 	try {
 		const text = await request.text();
-		body = text.length > 4096 ? null : JSON.parse(text);
+		body = text.length > limit ? null : JSON.parse(text);
 	} catch (e) {
 		body = null;
 	}
@@ -349,10 +351,23 @@ async function issueUserKey(request, env) {
 	const old = await env.USERS.get("ud:" + body.discordId);
 	if (old && old !== body.fingerprint) {
 		await env.USERS.delete("uk:" + old); // one key per player: the old one stops working
+		// the custom names of the player go to the new key (also after /clearkeys: they are not lost)
+		const names = await env.USERS.get("kd:" + old);
+		if (names !== null) {
+			await env.USERS.put("kd:" + body.fingerprint, names);
+			await env.USERS.delete("kd:" + old);
+		}
 	}
 	await env.USERS.put("uk:" + body.fingerprint, JSON.stringify({ discordId: body.discordId, name, at: Date.now() }));
 	await env.USERS.put("ud:" + body.discordId, body.fingerprint);
 	return answerKey(200, { ok: true });
+}
+
+// A personal key counts if it exists and was made after the last /clearkeys.
+async function userKeyValid(env, fingerprint) {
+	const found = await env.USERS.get("uk:" + fingerprint, { type: "json", cacheTtl: 60 });
+	const clearedAt = Number(await env.USERS.get("ukclear", { cacheTtl: 60 })) || 0;
+	return found !== null && Number(found.at) > clearedAt;
 }
 
 async function checkUserKey(request, env) {
@@ -360,9 +375,32 @@ async function checkUserKey(request, env) {
 	if (!body || typeof body.fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(body.fingerprint)) {
 		return answerKey(400, { error: "bad request" });
 	}
-	const found = await env.USERS.get("uk:" + body.fingerprint, { type: "json", cacheTtl: 60 });
-	const clearedAt = Number(await env.USERS.get("ukclear", { cacheTtl: 60 })) || 0;
-	return answerKey(200, { valid: found !== null && Number(found.at) > clearedAt });
+	return answerKey(200, { valid: await userKeyValid(env, body.fingerprint) });
+}
+
+// The custom names (name look, presets, mob names) of a player, saved for his personal key. The fingerprint is the proof:
+// only the player and the registry know it.
+const USER_DATA_MAX = 60000;
+
+async function userData(request, env, save) {
+	const body = await readFingerprint(request, USER_DATA_MAX + 4096);
+	if (!body || typeof body.fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(body.fingerprint)) {
+		return answerKey(400, { error: "bad request" });
+	}
+	if (!(await userKeyValid(env, body.fingerprint))) {
+		return answerKey(403, { error: "not a valid key" });
+	}
+	const entry = "kd:" + body.fingerprint;
+	if (!save) {
+		const stored = await env.USERS.get(entry, { type: "json" });
+		return answerKey(200, { data: stored ? stored.data : null, at: stored ? stored.at : 0 });
+	}
+	if (!isObject(body.data) || JSON.stringify(body.data).length > USER_DATA_MAX) {
+		return answerKey(400, { error: "bad data" });
+	}
+	const at = Date.now();
+	await env.USERS.put(entry, JSON.stringify({ data: body.data, at }));
+	return answerKey(200, { ok: true, at });
 }
 
 // All personal keys at once (/clearkeys of the bot): not one delete per key, only the time is written, and a key counts
@@ -398,6 +436,12 @@ export default {
 		}
 		if (url.pathname === "/userkey/check" && request.method === "POST") {
 			return checkUserKey(request, env);
+		}
+		if (url.pathname === "/userkey/data/get" && request.method === "POST") {
+			return userData(request, env, false);
+		}
+		if (url.pathname === "/userkey/data/put" && request.method === "POST") {
+			return userData(request, env, true);
 		}
 		if (url.pathname === "/userkey/clear" && request.method === "POST") {
 			return clearUserKeys(request, env);

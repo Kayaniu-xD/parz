@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.208
+
+### New
+- Your custom names are saved for your personal key (/newkey in Discord): your name look, your presets and your mob names. On another PC, after a new install or after a new /newkey they are there again.
+- It saves in the background (within a minute after a change); a copy of what a sync replaces is kept in config/parz-names-backup.json. Not for the shared key.
+
 ## 1.0.207
 
 ### Improved
