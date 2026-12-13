@@ -3,8 +3,7 @@
 	"package": "net.parz.compat.skyblocker",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"SkyblockerPlayerElementMixin",
-		"SkyblockerTextMixin"
+		"SkyblockerPlayerElementMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

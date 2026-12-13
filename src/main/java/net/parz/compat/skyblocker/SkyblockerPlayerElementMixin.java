@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * as it is, other mods still read the real name).
  */
 @Pseudo
-@Mixin(value = {}, targets = "de.hysky.skyblocker.skyblock.tabhud.widget.element.PlayerElement", remap = false, priority = 5000)
+@Mixin(value = {}, targets = "de.hysky.skyblocker.skyblock.tabhud.widget.element.PlayerElement", priority = 5000)
 public class SkyblockerPlayerElementMixin {
 	@WrapOperation(method = "<init>(Lnet/minecraft/client/multiplayer/PlayerInfo;Lnet/minecraft/network/chat/Component;Z)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/PlayerInfo;getTabListDisplayName()Lnet/minecraft/network/chat/Component;"),
@@ -23,12 +23,7 @@ public class SkyblockerPlayerElementMixin {
 	private Component parz$customName(PlayerInfo info, Operation<Component> original) {
 		Component name = original.call(info);
 		try {
-			if (name == null) {
-				return null;
-			}
-			Component shown = PlayerBadge.applyInTextCached(name);
-			PlayerBadge.skyblockerSeen(name, shown);
-			return shown;
+			return name == null ? null : PlayerBadge.applyInTextCached(name);
 		} catch (RuntimeException e) {
 			return name;
 		}

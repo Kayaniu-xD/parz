@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.229
+
+### Fixed
+- Custom names now show in the tab list of SkyblockerAddons (the one Lunar Client users see on SkyBlock), with the player head kept.
+- Cleaned up the Skyblocker tab hooks from the last releases (they were not the tab list that was drawn).
+
 ## 1.0.212
 
 ### Improved

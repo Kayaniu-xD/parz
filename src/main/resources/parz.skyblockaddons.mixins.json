@@ -1,0 +1,12 @@
+{
+	"required": false,
+	"package": "net.parz.compat.skyblockaddons",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"SbaTabParserMixin",
+		"SbaTabTypeMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}
