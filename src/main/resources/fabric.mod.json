@@ -19,6 +19,9 @@
 	"license": "All-Rights-Reserved",
 	"environment": "client",
 	"entrypoints": {
+		"preLaunch": [
+			"net.parz.update.StartupUpdate"
+		],
 		"client": [
 			"net.parz.ParzClient"
 		]

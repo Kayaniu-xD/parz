@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.236
+
+### New
+- Parz now updates itself before the game starts: if a newer version exists, it is downloaded, swapped in and the game restarts by itself (Prism/MultiMC), so the game only runs once Parz is up to date. A separate loader jar is no longer needed.
+
 ## 1.0.235
 
 ### Fixed
