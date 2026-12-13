@@ -17,7 +17,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
  * Draws the /pets menu as a book (see PetsView). The real menu stays open, only drawing and mouse input are
  * taken over while the screen is the pets menu.
  */
-@Mixin(AbstractContainerScreen.class)
+@Mixin(value = AbstractContainerScreen.class, priority = 100)
 public abstract class PetsMenuMixin {
 	@Shadow
 	protected Slot hoveredSlot;

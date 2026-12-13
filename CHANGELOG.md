@@ -2,6 +2,13 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.232
+
+### Fixed
+- The buttons of the custom pets menu can be clicked again: a click on the book is now taken before other mods can take it away.
+### New
+- Parz Loader: a tiny optional extra mod (parz-loader.jar on the website and in every release) that keeps Parz up to date by itself.
+
 ## 1.0.231
 
 ### Removed
