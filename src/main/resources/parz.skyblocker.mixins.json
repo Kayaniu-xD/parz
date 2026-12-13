@@ -1,0 +1,11 @@
+{
+	"required": false,
+	"package": "net.parz.compat.skyblocker",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"SkyblockerPlayerElementMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

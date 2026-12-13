@@ -265,11 +265,26 @@ public final class PlayerBadge {
 		return result;
 	}
 
+	/** How often the hook of the tab list of the game ran (and changed a name) since the last /pz tab: to see which tab list is drawn. */
+	public static volatile long HOOK_CALLS = 0;
+	public static volatile long HOOK_CHANGED = 0;
+
 	/** /pz tab: what the tab list shows for every entry and what Parz makes of it (to find why a name is not changed). */
 	public static List<String> dumpTab() {
 		List<String> lines = new ArrayList<>();
 		net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
 		lines.add("Custom Names " + (enabled() ? "ON" : "off") + ", Parz users known: " + ModUsers.names().size());
+		lines.add("tab list hook of the game since the last /pz tab: " + HOOK_CALLS + " calls, " + HOOK_CHANGED + " names changed"
+				+ " (0 calls while the tab is open = another mod draws the tab list)");
+		HOOK_CALLS = 0;
+		HOOK_CHANGED = 0;
+		StringBuilder mods = new StringBuilder();
+		for (String id : new String[]{"skyblocker", "skyhanni", "odin", "skyblockaddons", "skyocean", "lunar", "ichor"}) {
+			if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(id)) {
+				mods.append(id).append(' ');
+			}
+		}
+		lines.add("mods that may draw or change the tab list: " + (mods.length() == 0 ? "none found" : mods.toString().trim()));
 		if (client.getConnection() == null) {
 			lines.add("not connected");
 			return lines;

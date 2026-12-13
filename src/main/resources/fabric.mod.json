@@ -26,6 +26,7 @@
 	"mixins": [
 		"parz.mixins.json",
 		"parz.skyhanni.mixins.json",
+		"parz.skyblocker.mixins.json",
 		"parz.betterpv.mixins.json"
 	],
 	"depends": {

@@ -32,6 +32,7 @@ public abstract class TabBadgeMixin {
 			target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;getNameForDisplay(Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;"))
 	private Component parz$badge(PlayerTabOverlay overlay, PlayerInfo info, Operation<Component> original) {
 		Component shown = original.call(overlay, info);
+		PlayerBadge.HOOK_CALLS++;
 		try {
 			Component displayName = info.getTabListDisplayName();
 			int version = ModUsers.version();
@@ -44,6 +45,9 @@ public abstract class TabBadgeMixin {
 				}
 				cached = new Cached(displayName, version, changed == shown ? null : changed);
 				CACHE.put(info, cached);
+			}
+			if (cached.result() != null) {
+				PlayerBadge.HOOK_CHANGED++;
 			}
 			return cached.result() != null ? cached.result() : shown;
 		} catch (RuntimeException ignored) {

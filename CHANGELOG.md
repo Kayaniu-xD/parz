@@ -2,6 +2,14 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.210
+
+### Fixed
+- Custom Names now also show in the fancy tab list of Skyblocker.
+
+### Improved
+- /pz tab also tells if the tab list of the game is drawn at all and which tab/HUD mods are loaded, to find out which mod draws your tab list.
+
 ## 1.0.209
 
 ### Fixed
