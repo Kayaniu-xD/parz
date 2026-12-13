@@ -1,0 +1,33 @@
+// Parz Loader: a tiny, separate Fabric mod that keeps the Parz mod up to date (nothing else).
+// Build: gradlew -p loader build   ->   loader/build/libs/parz-loader-<version>.jar
+plugins {
+	id 'java'
+}
+
+group = 'net.parz'
+version = '1.0.0'
+
+repositories {
+	mavenCentral()
+	maven { url = 'https://maven.fabricmc.net/' }
+}
+
+dependencies {
+	compileOnly('net.fabricmc:fabric-loader:0.19.3') { transitive = false }
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 21
+	options.encoding = 'UTF-8'
+}
+
+processResources {
+	inputs.property 'version', project.version
+	filesMatching('fabric.mod.json') {
+		expand 'version': project.version
+	}
+}
+
+jar {
+	archiveBaseName = 'parz-loader'
+}

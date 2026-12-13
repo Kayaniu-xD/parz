@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "parz_loader",
+	"version": "${version}",
+	"name": "Parz Loader",
+	"description": "Keeps the Parz mod up to date: after every game start the newest Parz release is downloaded and used from the next start on. Does nothing else.",
+	"authors": [
+		"cattgoofy"
+	],
+	"contact": {},
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"preLaunch": [
+			"net.parz.loader.ParzLoader"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.15.0",
+		"java": ">=21"
+	}
+}
