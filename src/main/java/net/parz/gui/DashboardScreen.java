@@ -1,5 +1,6 @@
 package net.parz.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -511,7 +512,7 @@ public class DashboardScreen extends Screen {
 			return true;
 		}
 		this.setFocused(null);
-		if (event.button() != 0) {
+		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
 			return false;
 		}
 		double mx = event.x();

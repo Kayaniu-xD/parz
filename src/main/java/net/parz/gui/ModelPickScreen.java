@@ -1,5 +1,6 @@
 package net.parz.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -213,7 +214,7 @@ final class ModelPickScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 1 && opened == null && CustomUi.inside(event.x(), event.y(), gridX(), gridY(), COLS * CELL, ROWS * CELL)) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && opened == null && CustomUi.inside(event.x(), event.y(), gridX(), gridY(), COLS * CELL, ROWS * CELL)) {
 			int index = (scroll + (int) ((event.y() - gridY()) / CELL)) * COLS + (int) ((event.x() - gridX()) / CELL);
 			if (index < shown.size() && shown.get(index).head() != null && SkinList.pictures(shown.get(index).head()).size() > 1) {
 				opened = shown.get(index);
@@ -223,7 +224,7 @@ final class ModelPickScreen extends Screen {
 			}
 			return true;
 		}
-		if (event.button() == 0) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			double mx = event.x();
 			double my = event.y();
 			if (CustomUi.inside(mx, my, gridX(), gridY(), COLS * CELL, ROWS * CELL)) {

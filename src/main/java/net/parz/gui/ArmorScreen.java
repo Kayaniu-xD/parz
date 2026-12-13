@@ -1,5 +1,6 @@
 package net.parz.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -474,7 +475,7 @@ public class ArmorScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 1 && headSlot() && opened == null && wearing()
+		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && headSlot() && opened == null && wearing()
 				&& inside(event.x(), event.y(), gridX(), gridY(), COLS * CELL, ROWS * CELL)) {
 			// a right click on an animated skin shows its pictures, each of which can be chosen on its own
 			int index = (scroll + (int) ((event.y() - gridY()) / CELL)) * COLS + (int) ((event.x() - gridX()) / CELL);
@@ -487,7 +488,7 @@ public class ArmorScreen extends Screen {
 			}
 			return true;
 		}
-		if (event.button() == 0) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			double mx = event.x();
 			double my = event.y();
 			if (CustomUi.clickTab(mx, my, px, py, CustomUi.ARMOR_TAB)) {

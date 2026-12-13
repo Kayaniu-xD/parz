@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.235
+
+### Fixed
+- All Parz menus (/pz, pets, storage, dashboard, HUD editor, item/name/color/armor screens, player view) can be clicked again on Minecraft 26.3.
+- Fixed a crash when clicking before the game had finished loading (introduced in 1.0.232).
+
 ## 1.0.232
 
 ### Fixed

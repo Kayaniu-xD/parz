@@ -1,5 +1,6 @@
 package net.parz.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
@@ -750,15 +751,21 @@ public final class StorageView {
 		return null;
 	}
 
+	/** The mouse button of the game (the numbers changed with Minecraft 26.3) as the button of a container click: 0 left, 1 right, -1 other. */
+	private static int containerButton(int button) {
+		return button == InputConstants.MOUSE_BUTTON_LEFT ? 0 : button == InputConstants.MOUSE_BUTTON_RIGHT ? 1 : -1;
+	}
+
 	/** Left or right click in the /storage menu. Always consumed so the normal menu logic never runs. */
 	public static boolean click(double mouseX, double mouseY, int button, boolean shift) {
 		clickShift = shift;
 		if (currentScreen != null) {
 			currentScreen.setFocused(null); // the search box takes the focus again if it was the thing that was hit
 		}
-		Hit hit = button == 0 || button == 1 ? hitAt(mouseX, mouseY) : null;
+		int clickButton = containerButton(button);
+		Hit hit = clickButton >= 0 ? hitAt(mouseX, mouseY) : null;
 		if (hit != null) {
-			hit.action().accept(button);
+			hit.action().accept(clickButton);
 		}
 		return true;
 	}
@@ -773,17 +780,18 @@ public final class StorageView {
 		if (currentScreen != null) {
 			currentScreen.setFocused(null);
 		}
-		Hit hit = button == 0 || button == 1 ? hitAt(mouseX, mouseY) : null;
+		int clickButton = containerButton(button);
+		Hit hit = clickButton >= 0 ? hitAt(mouseX, mouseY) : null;
 		if (hit != null) {
-			hit.action().accept(button);
+			hit.action().accept(clickButton);
 			return true;
 		}
-		if (button != 0 && button != 1) {
+		if (clickButton < 0) {
 			return true;
 		}
 		for (Placed placed : PLACED) {
 			if (mouseX >= placed.x() && mouseX < placed.x() + CELL - 1 && mouseY >= placed.y() && mouseY < placed.y() + CELL - 1) {
-				slotClick(container, placed.slot(), button, shift, doubleClick);
+				slotClick(container, placed.slot(), clickButton, shift, doubleClick);
 				return true;
 			}
 		}

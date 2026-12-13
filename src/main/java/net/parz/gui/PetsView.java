@@ -1,5 +1,6 @@
 package net.parz.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -84,12 +85,32 @@ public final class PetsView {
 	private static int detailMaxScroll;
 	// the pet collection (second view of the book)
 	/** A pet you do not have is shown as a grey dye. */
-	private static final ItemStack MISSING_ICON = new ItemStack(Items.DYE.pick(DyeColor.GRAY));
+	private static ItemStack missingIcon;
 	private static boolean collectionMode = false;
 	private static int collectionFilter = 0; // 0 = all, 1 = missing, 2 = not at max rarity
 	private static String collectionSelected = "";
 
 	private PetsView() {
+	}
+
+	/** Made when it is first needed: items cannot be made while the game is still starting (components not bound yet). */
+	private static ItemStack missingIcon() {
+		if (missingIcon == null) {
+			missingIcon = new ItemStack(Items.DYE.pick(DyeColor.GRAY));
+		}
+		return missingIcon;
+	}
+
+	/**
+	 * Like {@link #applies}, but for the mouse hooks: those run for every click and wheel turn of the game, also on the title
+	 * screen, so it only looks at the container screens and never throws.
+	 */
+	public static boolean appliesSafe(Screen screen) {
+		try {
+			return screen instanceof AbstractContainerScreen<?> && applies(screen);
+		} catch (Throwable t) {
+			return false;
+		}
 	}
 
 	/** True if this screen is the /pets menu and should be drawn as a book. */
@@ -574,7 +595,7 @@ public final class PetsView {
 			boolean hovered = mouseInList && mouseY >= y && mouseY < y + ROW_H && mouseX >= x1 && mouseX < x2 - 6;
 			BookStyle.plate(graphics, x1, y, x2 - 6, y + ROW_H, isSelected, hovered, true);
 			// a missing pet is a grey dye
-			graphics.item(row.owned() ? row.icon() : MISSING_ICON, x1 + 3, y + 1);
+			graphics.item(row.owned() ? row.icon() : missingIcon(), x1 + 3, y + 1);
 
 			int gemX = x2 - 6 - 8;
 			String right = row.owned() ? PetCollection.rarityName(row.best()) : "Missing";
@@ -654,7 +675,7 @@ public final class PetsView {
 		// the pet that is selected in the list
 		PetCollection.Row row = selectedRow(visibleRows());
 		if (row != null) {
-			graphics.item(row.owned() ? row.icon() : MISSING_ICON, x1, y);
+			graphics.item(row.owned() ? row.icon() : missingIcon(), x1, y);
 			graphics.text(font, row.name(), x1 + 22, y + 4, row.owned() ? PetCollection.rarityColor(row.best()) : 0xFF9A9AA2, true);
 			y += 24;
 			y = drawFact(graphics, font, x1, y, "Highest rarity", PetCollection.rarityName(row.max()), PetCollection.rarityColor(row.max()));
@@ -729,10 +750,10 @@ public final class PetsView {
 
 	/** Left click: select a pet / press a button. Always consumed so the normal menu logic never runs. */
 	public static boolean click(double mouseX, double mouseY, int button) {
-		if (button == 0 || button == 1) {
+		if (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) {
 			for (int i = HITS.size() - 1; i >= 0; i--) {
 				if (HITS.get(i).contains(mouseX, mouseY)) {
-					Runnable run = button == 0 ? HITS.get(i).action() : HITS.get(i).right();
+					Runnable run = button == InputConstants.MOUSE_BUTTON_LEFT ? HITS.get(i).action() : HITS.get(i).right();
 					if (run != null) {
 						run.run();
 					}

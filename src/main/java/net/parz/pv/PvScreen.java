@@ -1,5 +1,6 @@
 package net.parz.pv;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -1543,7 +1544,7 @@ public final class PvScreen extends Screen {
 			return super.mouseClicked(screen, doubleClick);
 		}
 		MouseButtonEvent event = inWindow(screen);
-		if (event.button() == 0) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			for (Area area : List.copyOf(areas)) {
 				if (event.x() >= area.x() && event.x() < area.x() + area.w() && event.y() >= area.y() && event.y() < area.y() + area.h()) {
 					area.action().run();

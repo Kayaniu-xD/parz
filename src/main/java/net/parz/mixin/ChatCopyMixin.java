@@ -1,5 +1,6 @@
 package net.parz.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.parz.chat.ChatCopy;
@@ -14,7 +15,7 @@ public abstract class ChatCopyMixin {
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void parz$copy(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
 		try {
-			if (event.button() == 1 && ChatCopy.copyAt(event.x(), event.y(), event.hasShiftDown())) {
+			if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && ChatCopy.copyAt(event.x(), event.y(), event.hasShiftDown())) {
 				cir.setReturnValue(true);
 			}
 		} catch (RuntimeException e) {

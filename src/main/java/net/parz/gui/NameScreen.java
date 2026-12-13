@@ -1,5 +1,6 @@
 package net.parz.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -593,7 +594,7 @@ public class NameScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (listView && event.button() == 0) {
+		if (listView && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			for (int[] row : rowAreas) {
 				if (event.x() >= row[0] && event.x() < row[0] + row[2] && event.y() >= row[1] && event.y() < row[1] + row[3]) {
 					selectedPreset = row[4];
@@ -608,7 +609,7 @@ public class NameScreen extends Screen {
 			}
 			return super.mouseClicked(event, doubleClick);
 		}
-		if (!json && event.button() == 0) {
+		if (!json && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			for (int i = 0; i < cells.size(); i++) {
 				int[] cell = cells.get(i);
 				if (event.x() >= cell[0] && event.x() < cell[0] + cell[2] && event.y() >= cell[1] && event.y() < cell[1] + cell[3]) {
@@ -619,7 +620,7 @@ public class NameScreen extends Screen {
 				}
 			}
 		}
-		if (!listView && !json && event.button() == 0) {
+		if (!listView && !json && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			double radius = WHEEL / 2.0;
 			double dx = event.x() - (wheelX() + radius);
 			double dy = event.y() - (wheelY() + radius);

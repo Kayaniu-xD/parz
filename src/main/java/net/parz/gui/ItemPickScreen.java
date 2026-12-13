@@ -1,5 +1,6 @@
 package net.parz.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -100,7 +101,7 @@ final class ItemPickScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			for (int i = 0; i < SLOTS.length; i++) {
 				if (CustomUi.inside(event.x(), event.y(), cellX(i), cellY(i), CELL, CELL)) {
 					ItemStack stack = stackAt(i);

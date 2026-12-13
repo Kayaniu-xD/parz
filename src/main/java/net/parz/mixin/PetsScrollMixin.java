@@ -24,7 +24,7 @@ public abstract class PetsScrollMixin {
 		Minecraft client = Minecraft.getInstance();
 		Screen screen = client.gui.screen();
 		if (yOffset == 0 || window != client.getWindow().handle() || client.gui.overlay() != null || screen == null
-				|| !PetsView.applies(screen)) {
+				|| !PetsView.appliesSafe(screen)) {
 			return;
 		}
 		double x = client.mouseHandler.getScaledXPos(client.getWindow());
@@ -44,7 +44,7 @@ public abstract class PetsScrollMixin {
 	private void parz$clickPets(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
 		Minecraft client = Minecraft.getInstance();
 		Screen screen = client.gui.screen();
-		if (window != client.getWindow().handle() || client.gui.overlay() != null || screen == null || !PetsView.applies(screen)) {
+		if (window != client.getWindow().handle() || client.gui.overlay() != null || screen == null || !PetsView.appliesSafe(screen)) {
 			return;
 		}
 		double x = client.mouseHandler.getScaledXPos(client.getWindow());
@@ -52,7 +52,7 @@ public abstract class PetsScrollMixin {
 		if (!PetsView.over(x, y)) {
 			return;
 		}
-		if (action == 1) { // pressed (released and repeated clicks are swallowed too, nothing behind the book may act)
+		if (action == com.mojang.blaze3d.platform.InputConstants.PRESS) { // pressed (released and repeated clicks are swallowed too, nothing behind the book may act)
 			net.parz.Debug.guard("pets menu", () -> PetsView.click(x, y, info.button()));
 		}
 		ci.cancel();
