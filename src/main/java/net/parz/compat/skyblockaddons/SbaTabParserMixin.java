@@ -30,7 +30,7 @@ public class SbaTabParserMixin {
 			Component shown = PlayerBadge.applyInTextCached(name);
 			if (shown != name) {
 				// SBA decides from the text what a line is (player with head, title, ...): it must still see the real name
-				SbaNames.remember(shown.getString(), name.getString());
+				SbaNames.remember(shown.getString(), name.getString(), shown);
 			}
 			return shown;
 		} catch (RuntimeException e) {
