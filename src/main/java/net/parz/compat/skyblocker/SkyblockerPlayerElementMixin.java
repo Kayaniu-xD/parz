@@ -23,7 +23,12 @@ public class SkyblockerPlayerElementMixin {
 	private Component parz$customName(PlayerInfo info, Operation<Component> original) {
 		Component name = original.call(info);
 		try {
-			return name == null ? null : PlayerBadge.applyInTextCached(name);
+			if (name == null) {
+				return null;
+			}
+			Component shown = PlayerBadge.applyInTextCached(name);
+			PlayerBadge.skyblockerSeen(name, shown);
+			return shown;
 		} catch (RuntimeException e) {
 			return name;
 		}

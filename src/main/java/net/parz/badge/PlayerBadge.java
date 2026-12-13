@@ -269,6 +269,25 @@ public final class PlayerBadge {
 	public static volatile long HOOK_CALLS = 0;
 	public static volatile long HOOK_CHANGED = 0;
 
+	/** The lines that Skyblocker's fancy tab list gave to the hooks (for /pz tab): how many, how many changed, the last ones. */
+	public static volatile long SKYBLOCKER_CALLS = 0;
+	public static volatile long SKYBLOCKER_CHANGED = 0;
+	private static final java.util.ArrayDeque<String> SKYBLOCKER_LINES = new java.util.ArrayDeque<>();
+
+	public static synchronized void skyblockerSeen(Component in, Component out) {
+		SKYBLOCKER_CALLS++;
+		if (in != out) {
+			SKYBLOCKER_CHANGED++;
+		}
+		String line = "'" + in.getString() + "'" + (in == out ? "" : " -> '" + out.getString() + "'");
+		if (!SKYBLOCKER_LINES.contains(line)) {
+			SKYBLOCKER_LINES.addLast(line);
+			while (SKYBLOCKER_LINES.size() > 12) {
+				SKYBLOCKER_LINES.removeFirst();
+			}
+		}
+	}
+
 	/** /pz tab: what the tab list shows for every entry and what Parz makes of it (to find why a name is not changed). */
 	public static List<String> dumpTab() {
 		List<String> lines = new ArrayList<>();
@@ -278,6 +297,16 @@ public final class PlayerBadge {
 				+ " (0 calls while the tab is open = another mod draws the tab list)");
 		HOOK_CALLS = 0;
 		HOOK_CHANGED = 0;
+		lines.add("Skyblocker tab hooks since the last /pz tab: " + SKYBLOCKER_CALLS + " lines seen, " + SKYBLOCKER_CHANGED
+				+ " changed (0 seen while its tab is open = the hook is not applied)");
+		synchronized (PlayerBadge.class) {
+			for (String line : SKYBLOCKER_LINES) {
+				lines.add("  skyblocker line: " + line);
+			}
+			SKYBLOCKER_LINES.clear();
+		}
+		SKYBLOCKER_CALLS = 0;
+		SKYBLOCKER_CHANGED = 0;
 		StringBuilder mods = new StringBuilder();
 		for (String id : new String[]{"skyblocker", "skyhanni", "odin", "skyblockaddons", "skyocean", "lunar", "ichor"}) {
 			if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(id)) {

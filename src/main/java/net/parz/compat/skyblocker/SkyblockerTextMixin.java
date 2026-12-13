@@ -23,7 +23,9 @@ public class SkyblockerTextMixin {
 			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)V"))
 	private Component parz$customName(Component line) {
 		try {
-			return PlayerBadge.applyInTextCached(line);
+			Component shown = PlayerBadge.applyInTextCached(line);
+			PlayerBadge.skyblockerSeen(line, shown);
+			return shown;
 		} catch (RuntimeException e) {
 			return line;
 		}

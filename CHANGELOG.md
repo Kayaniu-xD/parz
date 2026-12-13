@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.212
+
+### Improved
+- /pz tab also shows what Skyblocker's fancy tab list passed to Parz (how many lines, which ones were changed), to find out why a custom name is not shown there.
+
 ## 1.0.211
 
 ### Fixed
