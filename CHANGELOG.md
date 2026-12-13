@@ -2,6 +2,11 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.238
+
+### Improved
+- All Parz files (settings, key, caches, icons) now live in one folder, config/parz/. Old files in config/ are moved there automatically at the first start.
+
 ## 1.0.236
 
 ### New

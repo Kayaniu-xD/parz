@@ -16,11 +16,11 @@ import java.util.List;
 
 /**
  * Name looks that you saved with a name of their own, to load them again later (/pz customname, "Presets").
- * Saved in config/parz-badge-presets.json.
+ * Saved in config/parz/badge-presets.json.
  */
 public final class BadgePresets {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-badge-presets.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-badge-presets.json");
 	private static final Type LIST_TYPE = new TypeToken<List<Preset>>() {
 	}.getType();
 	public static final int MAX_PRESETS = 50;

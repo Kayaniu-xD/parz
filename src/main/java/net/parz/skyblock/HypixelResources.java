@@ -26,14 +26,13 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Official SkyBlock reference data from the public Hypixel API (no API key needed):
  * every collection with its tier amounts, and the XP table of every skill.
- * Cached in config/parz-hypixel-*.json so it also works offline.
+ * Cached in config/parz/hypixel-*.json so it also works offline.
  */
 public final class HypixelResources {
 	private static final String COLLECTIONS_URL = "https://api.hypixel.net/v2/resources/skyblock/collections";
 	private static final String SKILLS_URL = "https://api.hypixel.net/v2/resources/skyblock/skills";
-	private static final Path CONFIG = FabricLoader.getInstance().getConfigDir();
-	private static final Path COLLECTIONS_CACHE = CONFIG.resolve("parz-hypixel-collections.json");
-	private static final Path SKILLS_CACHE = CONFIG.resolve("parz-hypixel-skills.json");
+	private static final Path COLLECTIONS_CACHE = net.parz.ParzPaths.file("parz-hypixel-collections.json");
+	private static final Path SKILLS_CACHE = net.parz.ParzPaths.file("parz-hypixel-skills.json");
 
 	/** id: the item id the API counts the collection under, e.g. "INK_SACK:3". */
 	public record CollectionInfo(String id, String name, String category, int maxTier, long[] tierAmounts) {

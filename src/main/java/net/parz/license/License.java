@@ -26,12 +26,12 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The key that unlocks the mod. Without it every feature is off; only /pz key, /pz help and the updates work. The key
- * is entered once and kept in config/parz-key.txt, which is read again at every start.
+ * is entered once and kept in config/parz/key.txt, which is read again at every start.
  * <p>
  * Only one key is right at a time. The owner makes a new one with /pz newkey (see {@link KeyMaker}) or with
  * {@code gradlew newKey}, which announce it on the registry; every running mod asks there which key is current (at the start, every few minutes and before a key is accepted), so the
  * old key stops working for everybody. A key's number is the time it was made: the highest one a mod has heard of
- * wins, whether it came with the mod or from the registry, and it is remembered in config/parz-key-check.txt for times without a
+ * wins, whether it came with the mod or from the registry, and it is remembered in config/parz/key-check.txt for times without a
  * connection.
  * <p>
  * Besides that key every player can have a personal key: the Discord bot makes it with /newkey (one per player, a
@@ -49,23 +49,23 @@ public final class License {
 	/** SHA-256 of "parz-key-v1:" and the key without its dashes, in capital letters. */
 	private static final String FINGERPRINT = "2c3209580d21d425550388de71846bfab6375b410e5b118ef5f69b14502584a2";
 
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-key.txt");
-	private static final Path KNOWN = FabricLoader.getInstance().getConfigDir().resolve("parz-key-check.txt");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-key.txt");
+	private static final Path KNOWN = net.parz.ParzPaths.file("parz-key-check.txt");
 	private static final long CHECK_EVERY_SECONDS = 5 * 60;
 	/**
 	 * Where the current key is announced. Unlike the rest of the registry it can't be moved with
-	 * config/parz-registry.txt: anybody could bring an old key back that way.
+	 * config/parz/registry.txt: anybody could bring an old key back that way.
 	 */
 	private static String announcement = "https://parz-registry.parzmod.workers.dev/key";
 	/** Where the registry says if a personal key (by its fingerprint) is valid. Not movable either. */
 	private static final String USER_CHECK = "https://parz-registry.parzmod.workers.dev/userkey/check";
 	/** "<fingerprint> <time in ms>": the personal key that was valid last and when the registry said so. */
-	private static final Path USER_FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-key-user.txt");
+	private static final Path USER_FILE = net.parz.ParzPaths.file("parz-key-user.txt");
 	private static final long USER_OFFLINE_MS = 30L * 24 * 60 * 60 * 1000;
 
 	private static long number = NUMBER;
 	private static String fingerprint = FINGERPRINT;
-	/** The key in config/parz-key.txt, empty if there is none. */
+	/** The key in config/parz/key.txt, empty if there is none. */
 	private static String entered = "";
 	private static volatile boolean unlocked = false;
 	/** The entered key is a personal key that the registry has confirmed. */
@@ -199,7 +199,7 @@ public final class License {
 		});
 	}
 
-	/** Asks the registry if the key in config/parz-key.txt is a personal key that is valid (and keeps the answer). */
+	/** Asks the registry if the key in config/parz/key.txt is a personal key that is valid (and keeps the answer). */
 	private static CompletableFuture<Void> checkPersonalKey() {
 		String key;
 		synchronized (License.class) {

@@ -29,11 +29,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Everything the dashboard and the HUD show. Saved in config/parz-dashboard.json.
+ * Everything the dashboard and the HUD show. Saved in config/parz/dashboard.json.
  */
 public final class DashboardData {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-dashboard.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-dashboard.json");
 
 	private static DashboardData instance = new DashboardData();
 

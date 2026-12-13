@@ -41,7 +41,7 @@ final class StorageCache {
 
 	private static final Pattern ENDER = Pattern.compile("^Ender Chest \\((\\d+)/\\d+\\)$");
 	private static final Pattern PACK = Pattern.compile("\\(Slot #(\\d+)\\)$");
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-storage-cache.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-storage-cache.json");
 
 	private static final Map<String, Page> PAGES = new HashMap<>();
 	private static final Map<String, JsonElement> ENCODED = new HashMap<>();

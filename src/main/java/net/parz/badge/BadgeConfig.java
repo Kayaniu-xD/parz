@@ -14,11 +14,11 @@ import java.util.List;
 
 /**
  * How YOU want your name to look for other Parz users (and for yourself): one text with a color for every
- * letter, or a JSON text component. Saved in config/parz-badge.json. The default is "[ዞ] Name".
+ * letter, or a JSON text component. Saved in config/parz/badge.json. The default is "[ዞ] Name".
  */
 public final class BadgeConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-badge.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-badge.json");
 
 	/** The saved settings. */
 	public static final class Data {

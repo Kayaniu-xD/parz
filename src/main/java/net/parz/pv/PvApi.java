@@ -32,11 +32,11 @@ import java.util.zip.GZIPInputStream;
 /**
  * Asks <a href="https://skyprizm.com">SkyPrizm</a> for the SkyBlock data of a player (/pz pv), used with the permission
  * of its owner. A request is only made when the player asks for somebody; answers are kept for a few minutes, as long
- * as the website itself keeps them. config/parz-pv.txt can name another server (for tests).
+ * as the website itself keeps them. config/parz/pv.txt can name another server (for tests).
  */
 public final class PvApi {
 	private static final String BASE = "https://skyprizm.com/api";
-	private static final Path OVERRIDE = FabricLoader.getInstance().getConfigDir().resolve("parz-pv.txt");
+	private static final Path OVERRIDE = net.parz.ParzPaths.file("parz-pv.txt");
 	private static final long KEEP_MS = 5 * 60_000L;
 	/** The website's lists (collections, museum items, mobs) change only with game updates. */
 	private static final long KEEP_LISTS_MS = 60 * 60_000L;

@@ -35,7 +35,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * YOUR armor looks, chosen in /pz custom and saved in config/parz-armor.json. A choice belongs to ONE armor piece
+ * YOUR armor looks, chosen in /pz custom and saved in config/parz/armor.json. A choice belongs to ONE armor piece
  * (recognised by the own ID SkyBlock gives the item): it shows while you wear that piece, and other armor keeps its
  * normal look. What you wear right now ({@link #look()}) is sent to the registry, so every other Parz user sees it.
  */
@@ -46,7 +46,7 @@ public final class ArmorConfig {
 
 	public static final List<EquipmentSlot> SLOTS = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
 
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-armor.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-armor.json");
 	/** What you wear must stay the same this long before it is sent (warping and the wardrobe change it quickly). */
 	private static final int SETTLE_TICKS = 40;
 	/** And it is sent at most this often. */

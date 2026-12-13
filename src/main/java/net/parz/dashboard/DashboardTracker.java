@@ -102,7 +102,7 @@ public final class DashboardTracker {
 		}));
 	}
 
-	/** Adds the time spent in a world to the playtime that is saved in config/parz-dashboard.json. */
+	/** Adds the time spent in a world to the playtime that is saved in config/parz/dashboard.json. */
 	private static void countPlaytime(Minecraft client) {
 		long now = System.currentTimeMillis();
 		if (client.player == null || !License.unlocked()) {
@@ -125,7 +125,7 @@ public final class DashboardTracker {
 		dirty = true;
 	}
 
-	/** Writes pending changes to config/parz-dashboard.json right now. */
+	/** Writes pending changes to config/parz/dashboard.json right now. */
 	public static void saveIfDirty() {
 		if (dirty) {
 			dirty = false;

@@ -25,11 +25,11 @@ import java.util.Optional;
 /**
  * Your own names for mobs (like the Diana mobs "Minos Inquisitor" or "Gaia Construct"): a word or phrase in the name tag
  * of a mob is replaced by the text you chose, on your screen only. The rest of the name tag (level, health) stays.
- * Rules are made with /pz mobname and saved in config/parz-mobnames.json. In the new name "&c" style color codes work.
+ * Rules are made with /pz mobname and saved in config/parz/mobnames.json. In the new name "&c" style color codes work.
  */
 public final class MobNames {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-mobnames.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-mobnames.json");
 	private static final Type LIST_TYPE = new TypeToken<List<Rule>>() {
 	}.getType();
 	public static final int MAX_RULES = 50;

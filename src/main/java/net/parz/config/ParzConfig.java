@@ -17,11 +17,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Stores all on/off values in config/parz.json.
+ * Stores all on/off values in config/parz/config.json.
  */
 public final class ParzConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz.json");
 	private static final Map<String, Boolean> VALUES = new ConcurrentHashMap<>();
 	/** Numbers (the colors of settings). */
 	private static final Map<String, Integer> NUMBERS = new ConcurrentHashMap<>();

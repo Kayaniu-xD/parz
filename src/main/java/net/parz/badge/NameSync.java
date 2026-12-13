@@ -31,12 +31,12 @@ import java.util.List;
  * <p>Called every minute: if something changed here since the last sync it is uploaded (this PC wins); if nothing
  * changed here but the saved names are different (changed on another PC) they are taken over. The first time a key is
  * used on a PC, the saved names are taken if this PC still has the default ones; otherwise the names of this PC are
- * uploaded. A copy of what was replaced is kept in config/parz-names-backup.json.
+ * uploaded. A copy of what was replaced is kept in config/parz/names-backup.json.
  */
 public final class NameSync {
 	private static final String BASE = "https://parz-registry.parzmod.workers.dev/userkey/data/";
-	private static final Path STATE = FabricLoader.getInstance().getConfigDir().resolve("parz-names-sync.json");
-	private static final Path BACKUP = FabricLoader.getInstance().getConfigDir().resolve("parz-names-backup.json");
+	private static final Path STATE = net.parz.ParzPaths.file("parz-names-sync.json");
+	private static final Path BACKUP = net.parz.ParzPaths.file("parz-names-backup.json");
 	private static final Gson GSON = new Gson();
 	private static final int MAX_BYTES = 55_000;
 	private static final long PULL_EVERY_MS = 10 * 60_000L;

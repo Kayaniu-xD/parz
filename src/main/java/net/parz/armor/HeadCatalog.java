@@ -25,7 +25,7 @@ import java.util.Set;
 
 /**
  * Every SkyBlock item that is a head (all the "skull" items: armor heads, pets' items, minions, ...) and every skin.
- * The items come from the public Hypixel items API (no key needed) and are kept in config/parz-heads.json, so the menu
+ * The items come from the public Hypixel items API (no key needed) and are kept in config/parz/heads.json, so the menu
  * opens at once and works offline; they are fetched again when the saved list is older than a few days. The skins, which
  * that API does not list, are part of Parz ({@link SkinList}).
  */
@@ -54,7 +54,7 @@ public final class HeadCatalog {
 	}
 
 	private static final String API = "https://api.hypixel.net/v2/resources/skyblock/items";
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-heads.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-heads.json");
 	private static final long MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000;
 	private static final String TEXTURE_PREFIX = "textures.minecraft.net/texture/";
 

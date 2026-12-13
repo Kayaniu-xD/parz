@@ -52,7 +52,7 @@ import java.util.regex.Pattern;
  *
  * <p>The numbers come from two places: the menu "Trophy Frogs" of Researcher Ribery (read when you open it), and the
  * chat message of every catch ("TROPHY FROG! You caught your 491st Wetlands Frog BRONZE!"), whose number is how
- * many of that frog and tier you have now. Saved per Minecraft account in config/parz-frogs.json.
+ * many of that frog and tier you have now. Saved per Minecraft account in config/parz/frogs.json.
  */
 public final class TrophyFrogs {
 	/** The tiers in the order of the columns. */
@@ -115,7 +115,7 @@ public final class TrophyFrogs {
 			"^[^A-Za-z]*(Bronze|Silver|Gold|Diamond)\\s+([^\\s(]+)(?:\\s*\\(([\\d,]+)\\))?[^A-Za-z0-9]*$");
 	private static final String MENU_TITLE = "Trophy Frogs";
 	private static final List<String> SIDEBAR_AREAS = List.of("Lotus Atoll", "Lotus Eater's Cave", "Lotus Highlands", "Tewtil Tunnel");
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-frogs.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-frogs.json");
 	private static final int ROW = 11;
 
 	private static final int[][] counts = new int[Frog.values().length][Tier.values().length];

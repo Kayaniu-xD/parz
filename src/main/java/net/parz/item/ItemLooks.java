@@ -29,12 +29,12 @@ import java.util.Map;
 
 /**
  * Your item changes (see {@link ItemLook}), chosen in the "Item" tab of /pz custom and saved in
- * config/parz-items.json. An item is recognised by the own ID SkyBlock gives it (the "uuid" in its data), so a
+ * config/parz/items.json. An item is recognised by the own ID SkyBlock gives it (the "uuid" in its data), so a
  * change stays with exactly that item wherever it is. The item itself is never changed. Your changes are shared with
  * the other Parz users (see net.parz.share), and theirs are shown to you here as well.
  */
 public final class ItemLooks {
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("parz-items.json");
+	private static final Path FILE = net.parz.ParzPaths.file("parz-items.json");
 
 	private static volatile Map<String, ItemLook> looks = Map.of();
 	/** The SkyBlock kind of the changed items (by their ID). */

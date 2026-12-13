@@ -40,6 +40,7 @@ public final class StartupUpdate implements PreLaunchEntrypoint {
 
 	@Override
 	public void onPreLaunch() {
+		net.parz.ParzPaths.migrateAll();
 		try {
 			run();
 		} catch (Throwable t) {
@@ -64,7 +65,7 @@ public final class StartupUpdate implements PreLaunchEntrypoint {
 		Path runningJar = paths.getFirst();
 		String current = me.getMetadata().getVersion().getFriendlyString();
 		Path modsDir = runningJar.getParent();
-		Path marker = loader.getGameDir().resolve(".parz-update-attempt");
+		Path marker = net.parz.ParzPaths.file("parz-update-attempt.txt");
 
 		// a download of an earlier session that was never swapped in is used first (no new download needed)
 		Path ready = null;

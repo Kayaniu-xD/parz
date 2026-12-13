@@ -41,6 +41,7 @@ public class ParzClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		net.parz.ParzPaths.migrateAll();
 		ParzConfig.load();
 		License.load();
 		License.watch();
@@ -84,7 +85,7 @@ public class ParzClient implements ClientModInitializer {
 					.then(ClientCommands.literal("sven").executes(withKey(context -> {
 						List<String> lines = net.parz.slayer.SvenChief.dump(Minecraft.getInstance());
 						try {
-							java.nio.file.Files.write(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("parz-sven.txt"), lines);
+							java.nio.file.Files.write(net.parz.ParzPaths.file("parz-sven.txt"), lines);
 						} catch (java.io.IOException ignored) {
 							// the chat lines are enough
 						}
@@ -92,7 +93,7 @@ public class ParzClient implements ClientModInitializer {
 							context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + lines.get(i)));
 						}
 						context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] All " + lines.size()
-								+ " lines are saved in config/parz-sven.txt"));
+								+ " lines are saved in config/parz/sven.txt"));
 						return 1;
 					})))
 					.then(ClientCommands.literal("mobname")
@@ -130,7 +131,7 @@ public class ParzClient implements ClientModInitializer {
 					.then(ClientCommands.literal("tab").executes(withKey(context -> {
 						List<String> lines = net.parz.badge.PlayerBadge.dumpTab();
 						try {
-							java.nio.file.Files.write(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("parz-tab.txt"), lines);
+							java.nio.file.Files.write(net.parz.ParzPaths.file("parz-tab.txt"), lines);
 						} catch (java.io.IOException ignored) {
 							// the chat lines are enough
 						}
@@ -138,7 +139,7 @@ public class ParzClient implements ClientModInitializer {
 							context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + lines.get(i)));
 						}
 						context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] All " + lines.size()
-								+ " lines are saved in config/parz-tab.txt"));
+								+ " lines are saved in config/parz/tab.txt"));
 						return 1;
 					})))
 					.then(ClientCommands.literal("dungeon").executes(withKey(context -> {

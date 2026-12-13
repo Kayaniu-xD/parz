@@ -33,11 +33,11 @@ import java.util.concurrent.Executors;
 /**
  * The pictures of the items come from the Hypixel SkyBlock wiki (hypixelskyblock.minecraft.wiki), the same icons
  * that are shown on its pages, for example on the Crystal Nucleus page. They do not depend on any resource pack.
- * Each picture is downloaded once (in the background) and kept in config/parz-icons/.
+ * Each picture is downloaded once (in the background) and kept in config/parz/icons/.
  */
 public final class ItemIcons {
 	private static final String HOST = "hypixelskyblock.minecraft.wiki";
-	private static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("parz-icons");
+	private static final Path DIR = net.parz.ParzPaths.file("parz-icons");
 	/** The size the pictures are saved in (the wiki has 160x160 and 300x300). */
 	private static final int SIZE = 64;
 
