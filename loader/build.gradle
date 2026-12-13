@@ -1,11 +1,11 @@
-// Parz Loader: a tiny, separate Fabric mod that keeps the Parz mod up to date (nothing else).
+// Parz Loader: a tiny, separate Fabric mod that loads the newest Parz release at every start.
 // Build: gradlew -p loader build   ->   loader/build/libs/parz-loader-<version>.jar
 plugins {
 	id 'java'
 }
 
 group = 'net.parz'
-version = '1.0.0'
+version = '2.0.0'
 
 repositories {
 	mavenCentral()

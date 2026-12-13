@@ -3,7 +3,7 @@
 	"id": "parz_loader",
 	"version": "${version}",
 	"name": "Parz Loader",
-	"description": "Keeps the Parz mod up to date: after every game start the newest Parz release is downloaded and used from the next start on. Does nothing else.",
+	"description": "Loads the newest Parz release at every game start. Does nothing else.",
 	"authors": [
 		"cattgoofy"
 	],
@@ -14,6 +14,14 @@
 		"preLaunch": [
 			"net.parz.loader.ParzLoader"
 		]
+	},
+	"custom": {
+		"modmenu": {
+			"badges": [
+				"library"
+			]
+		},
+		"firmament:hide_from_modlist": true
 	},
 	"depends": {
 		"fabricloader": ">=0.15.0",

@@ -1,10 +1,10 @@
 package net.parz.loader;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -13,248 +13,254 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
 
 /**
- * Parz Loader: keeps the Parz mod (and only that) up to date.
+ * Parz Loader: a small jar that stays the same and brings the real Parz mod at every game start.
  *
- * Fabric reads all mods before any mod code runs, and Windows keeps a running jar locked, so a new Parz can never
- * replace the running one. What this does instead: at every game start (and every 30 minutes while the game runs) it
- * looks for a newer Parz release on GitHub, downloads the jar for the running Minecraft version and swaps it in when the
- * game closes. The next start already runs the newest Parz. When Parz is not installed at all, the jar is put into the
- * mods folder at once.
+ * At start (before Minecraft is loaded) it asks GitHub for the newest Parz release, keeps that jar in
+ * config/parz/payload/ and then loads it into THIS game start as a normal Fabric mod: the jar goes onto the class path,
+ * it is added to Fabric's mod list (so its assets and its entrypoints work) and its Mixin configs are registered. So
+ * Parz is always up to date and no game restart is needed. Without internet the newest jar that is already in the
+ * cache is used.
+ *
+ * Fabric reads the mods folder before any mod code runs, so there is no official way to add a mod afterwards; this
+ * uses Fabric Loader internals through reflection. If anything about that does not work (for example a very different
+ * Fabric Loader), the loader logs why and the game starts without Parz instead of crashing.
+ *
+ * If a Parz jar lies in the mods folder, the loader does nothing (Parz is already loaded by Fabric).
  */
 public final class ParzLoader implements PreLaunchEntrypoint {
 	private static final String REPO = "Kayaniu-xD/parz";
 	private static final String LATEST_URL = "https://api.github.com/repos/" + REPO + "/releases/latest";
-	private static final String PARZ_ID = "parz";
 	private static final String TAG = "[Parz Loader] ";
-
-	private static final Object LOCK = new Object();
-	private static boolean hookRegistered = false;
-	private static Path pendingOld, pendingNew, pendingFinal;
 
 	@Override
 	public void onPreLaunch() {
 		try {
-			ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
-				Thread t = new Thread(r, "parz-loader");
-				t.setDaemon(true);
-				return t;
-			});
-			timer.scheduleWithFixedDelay(ParzLoader::checkSafely, 0, 30, TimeUnit.MINUTES);
+			run();
 		} catch (Throwable t) {
-			log("could not start: " + t);
+			log("could not load Parz, the game starts without it: " + t);
+			t.printStackTrace();
 		}
 	}
 
-	private static void checkSafely() {
-		try {
-			check();
-		} catch (Throwable t) {
-			log("update check failed: " + t.getClass().getSimpleName() + (t.getMessage() != null ? " " + t.getMessage() : ""));
+	private static void run() throws Exception {
+		FabricLoader loader = FabricLoader.getInstance();
+		if (loader.isModLoaded("parz")) {
+			log("Parz is in the mods folder already, nothing to do");
+			return;
 		}
-	}
-
-	private static void check() throws Exception {
-		Path modsDir = FabricLoader.getInstance().getGameDir().resolve("mods");
-		String minecraft = FabricLoader.getInstance().getModContainer("minecraft")
+		String minecraft = loader.getModContainer("minecraft")
 				.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse(null);
-		ModContainer loaded = FabricLoader.getInstance().getModContainer(PARZ_ID).orElse(null);
-		String loadedVersion = loaded != null ? loaded.getMetadata().getVersion().getFriendlyString() : null;
-		Path loadedJar = null;
-		if (loaded != null) {
-			List<Path> paths = loaded.getOrigin().getPaths();
-			if (paths.size() == 1 && Files.isRegularFile(paths.getFirst()) && paths.getFirst().toString().endsWith(".jar")) {
-				loadedJar = paths.getFirst();
-			}
+		if (minecraft == null) {
+			return;
 		}
-		check(modsDir, minecraft, loadedVersion, loadedJar);
+		Path dir = loader.getConfigDir().resolve("parz").resolve("payload");
+		Files.createDirectories(dir);
+
+		try {
+			update(dir, minecraft);
+		} catch (Throwable t) {
+			log("update check failed (" + t.getClass().getSimpleName() + (t.getMessage() != null ? ": " + t.getMessage() : "")
+					+ "), using the jar that is already here");
+		}
+
+		Path jar = newest(dir, minecraft);
+		if (jar == null) {
+			log("no Parz jar for Minecraft " + minecraft + " yet (first start without internet?), the game starts without Parz");
+			return;
+		}
+		register(jar);
 	}
 
-	/** The update check itself; loadedVersion / loadedJar are null when no Parz is running. */
-	static void check(Path modsDir, String minecraft, String loadedVersion, Path loadedJar) throws Exception {
-		if (minecraft == null || !Files.isDirectory(modsDir)) {
-			return;
-		}
+	// ---- keeping the jar up to date -----------------------------------------------------------------------------
 
-		// what is in the mods folder already
-		Pattern name = Pattern.compile("^parz-(\\d+(?:\\.\\d+)*)-mc" + Pattern.quote(minecraft) + "\\.jar(\\.new|\\.part)?$");
-		String best = loadedVersion;
-		Path waiting = null;
-		String waitingVersion = null;
-		List<Path> installedJars = new ArrayList<>();
-		try (var files = Files.list(modsDir)) {
-			for (Path file : files.toList()) {
-				Matcher m = name.matcher(file.getFileName().toString());
-				if (!m.matches()) {
-					continue;
-				}
-				String version = m.group(1);
-				String suffix = m.group(2);
-				if (suffix == null) {
-					installedJars.add(file);
-					if (best == null || compare(version, best) > 0) {
-						best = version;
-					}
-				} else if (".new".equals(suffix) && isParzJar(file, version)
-						&& (waitingVersion == null || compare(version, waitingVersion) > 0)) {
-					waiting = file;
-					waitingVersion = version;
-				}
-			}
-		}
-
-		// a download of an earlier session that the swap did not install: use it
-		if (waiting != null && (best == null || compare(waitingVersion, best) > 0)) {
-			install(waiting, waitingVersion, minecraft, modsDir, loadedJar, installedJars);
-			return;
-		}
+	private static void update(Path dir, String minecraft) throws Exception {
+		Path have = newest(dir, minecraft);
+		String haveVersion = have != null ? versionOf(have) : null;
 
 		String json = get(LATEST_URL);
 		String tag = firstGroup(json, "\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"");
-		if (tag == null) {
-			return;
-		}
-		String assetName = "parz-" + tag + "-mc" + minecraft + ".jar";
-		if (best != null && compare(tag, best) <= 0) {
+		if (tag == null || (haveVersion != null && compare(tag, haveVersion) <= 0)) {
 			return; // up to date
 		}
+		String assetName = "parz-" + tag + "-mc" + minecraft + ".jar";
 		String url = firstGroup(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*/" + Pattern.quote(assetName) + ")\"");
 		if (url == null) {
-			log("Parz " + tag + " has no jar for Minecraft " + minecraft + ", staying on " + (best != null ? best : "nothing"));
+			log("Parz " + tag + " has no jar for Minecraft " + minecraft + ", staying on " + (haveVersion != null ? haveVersion : "nothing"));
 			return;
 		}
+		// GitHub names the checksum of every asset in the release data: sha256:<hex>
+		String digest = firstGroup(json.substring(Math.max(0, json.indexOf("\"name\":\"" + assetName))),
+				"\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\"");
 
-		Path part = modsDir.resolve(assetName + ".part");
-		Path pending = modsDir.resolve(assetName + ".new");
+		log("downloading Parz " + tag + (haveVersion != null ? " (have " + haveVersion + ")" : ""));
+		Path part = dir.resolve(assetName + ".part");
 		download(url, part);
-		if (!isParzJar(part, tag)) {
+		if (digest != null && !digest.equalsIgnoreCase(sha256(part))) {
+			Files.deleteIfExists(part);
+			log("the download of Parz " + tag + " does not match its checksum, skipped");
+			return;
+		}
+		if (!isParzJar(part)) {
 			Files.deleteIfExists(part);
 			log("the download of Parz " + tag + " is not a valid Parz jar, skipped");
 			return;
 		}
-		Files.move(part, pending, StandardCopyOption.REPLACE_EXISTING);
-		install(pending, tag, minecraft, modsDir, loadedJar, installedJars);
-	}
-
-	/** Puts a downloaded jar in place: at once if no Parz is running, else when the game closes. */
-	private static void install(Path newFile, String version, String minecraft, Path modsDir, Path loadedJar, List<Path> installedJars)
-			throws Exception {
-		String fileName = newFile.getFileName().toString();
-		Path finalJar = modsDir.resolve(fileName.substring(0, fileName.length() - ".new".length()));
-		deleteOtherDownloads(modsDir, newFile);
-		if (loadedJar == null) {
-			// Parz is not running (not installed, or the old jar was refused): nothing is locked
-			for (Path old : installedJars) {
-				if (!old.equals(finalJar)) {
-					Files.deleteIfExists(old);
+		Path target = dir.resolve(assetName);
+		Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
+		// older jars are not loaded in this process, so they can go
+		try (var files = Files.list(dir)) {
+			for (Path file : files.toList()) {
+				if (!file.equals(target)) {
+					try {
+						Files.deleteIfExists(file);
+					} catch (Exception ignored) {
+						// still in use: stays
+					}
 				}
 			}
-			Files.move(newFile, finalJar, StandardCopyOption.REPLACE_EXISTING);
-			log("Parz " + version + " is installed (" + finalJar.getFileName() + "). Restart the game to use it.");
-			return;
-		}
-		for (Path old : installedJars) {
-			if (!old.equals(loadedJar) && !old.equals(finalJar)) {
-				Files.deleteIfExists(old); // an older jar that is not the one running: not locked
-			}
-		}
-		scheduleSwap(newFile, loadedJar, finalJar);
-		log("Parz " + version + " is downloaded. It replaces " + loadedJar.getFileName() + " when the game closes, the next start uses it.");
-	}
-
-	// ---- swapping the jar when the game closes -----------------------------------------------------------------
-
-	private static void scheduleSwap(Path newFile, Path oldJar, Path finalJar) {
-		synchronized (LOCK) {
-			pendingNew = newFile;
-			pendingOld = oldJar;
-			pendingFinal = finalJar;
-			if (hookRegistered) {
-				return;
-			}
-			hookRegistered = true;
-			Runtime.getRuntime().addShutdownHook(new Thread(ParzLoader::swapNow, "parz-loader-swap"));
 		}
 	}
 
-	private static void swapNow() {
-		try {
-			Path oldJar, newFile, finalJar;
-			synchronized (LOCK) {
-				oldJar = pendingOld;
-				newFile = pendingNew;
-				finalJar = pendingFinal;
+	/** The jar of the highest Parz version for this Minecraft version in the cache, or null. */
+	private static Path newest(Path dir, String minecraft) throws Exception {
+		Pattern name = Pattern.compile("^parz-(\\d+(?:\\.\\d+)*)-mc" + Pattern.quote(minecraft) + "\\.jar$");
+		Path best = null;
+		String bestVersion = null;
+		try (var files = Files.list(dir)) {
+			for (Path file : files.toList()) {
+				Matcher m = name.matcher(file.getFileName().toString());
+				if (m.matches() && isParzJar(file) && (bestVersion == null || compare(m.group(1), bestVersion) > 0)) {
+					best = file;
+					bestVersion = m.group(1);
+				}
 			}
-			if (newFile == null || !Files.exists(newFile)) {
-				return;
-			}
-			if (System.getProperty("os.name", "").toLowerCase().contains("win")) {
-				swapWithHelper(oldJar, newFile, finalJar);
-			} else {
-				Files.deleteIfExists(oldJar);
-				Files.move(newFile, finalJar, StandardCopyOption.REPLACE_EXISTING);
-			}
-		} catch (Throwable t) {
-			System.err.println(TAG + "could not install the update: " + t);
 		}
+		return best;
 	}
+
+	private static String versionOf(Path jar) {
+		return firstGroup(jar.getFileName().toString(), "^parz-(\\d+(?:\\.\\d+)*)-mc");
+	}
+
+	// ---- loading the jar as a mod -------------------------------------------------------------------------------
 
 	/**
-	 * Windows keeps the running jar locked, so a small helper program (SwapHelper, a class of this jar) waits until
-	 * Minecraft is gone and then swaps the files. The class is copied to a temp folder first: it must not run from a
-	 * jar in the mods folder.
+	 * What Fabric does for every mod in the mods folder, done for one jar later: read its fabric.mod.json, put it on
+	 * the class path, add it to the mod list, register its entrypoints and its Mixin configs.
 	 */
-	private static void swapWithHelper(Path oldJar, Path newFile, Path finalJar) throws Exception {
-		Path dir = Files.createTempDirectory("parz-loader-swap");
-		Path cls = dir.resolve("net").resolve("parz").resolve("loader").resolve("SwapHelper.class");
-		Files.createDirectories(cls.getParent());
-		try (InputStream in = ParzLoader.class.getResourceAsStream("SwapHelper.class")) {
-			if (in == null) {
-				throw new IllegalStateException("SwapHelper is missing in the jar");
+	private static void register(Path jar) throws Exception {
+		Class<?> implClass = Class.forName("net.fabricmc.loader.impl.FabricLoaderImpl");
+		Object impl = implClass.getField("INSTANCE").get(null);
+		Class<?> metaClass = Class.forName("net.fabricmc.loader.impl.metadata.LoaderModMetadata");
+		Class<?> parserClass = Class.forName("net.fabricmc.loader.impl.metadata.ModMetadataParser");
+		Class<?> versionOverrides = Class.forName("net.fabricmc.loader.impl.metadata.VersionOverrides");
+		Class<?> depOverrides = Class.forName("net.fabricmc.loader.impl.metadata.DependencyOverrides");
+		Class<?> candidateClass = Class.forName("net.fabricmc.loader.impl.discovery.ModCandidateImpl");
+
+		// 1. the metadata (fabric.mod.json of the jar)
+		Object metadata;
+		try (ZipFile zip = new ZipFile(jar.toFile())) {
+			var entry = zip.getEntry("fabric.mod.json");
+			try (InputStream in = zip.getInputStream(entry)) {
+				Method parse = parserClass.getMethod("parseMetadata", InputStream.class, String.class, List.class,
+						versionOverrides, depOverrides, boolean.class);
+				metadata = parse.invoke(null, in, jar.toString(), List.of(),
+						versionOverrides.getConstructor().newInstance(),
+						depOverrides.getConstructor(Path.class).newInstance(FabricLoader.getInstance().getConfigDir()), false);
 			}
-			Files.copy(in, cls, StandardCopyOption.REPLACE_EXISTING);
 		}
-		Path javaHome = Path.of(System.getProperty("java.home"));
-		Path javaw = javaHome.resolve("bin").resolve("javaw.exe");
-		String executable = Files.exists(javaw) ? javaw.toString() : javaHome.resolve("bin").resolve("java.exe").toString();
-		new ProcessBuilder(executable, "-cp", dir.toString(), "net.parz.loader.SwapHelper", oldJar.toString(),
-				newFile.toString(), finalJar.toString(), dir.toString())
-				.redirectErrorStream(true)
-				.redirectOutput(ProcessBuilder.Redirect.DISCARD)
-				.start();
+		String id = (String) metaClass.getMethod("getId").invoke(metadata);
+
+		// 2. class path
+		Class<?> launcherBase = Class.forName("net.fabricmc.loader.impl.launch.FabricLauncherBase");
+		Object launcher = launcherBase.getMethod("getLauncher").invoke(null);
+		Class<?> launcherInterface = Class.forName("net.fabricmc.loader.impl.launch.FabricLauncher");
+		launcherInterface.getMethod("addToClassPath", Path.class, String[].class).invoke(launcher, jar, new String[0]);
+
+		// 3. the mod list
+		Method createPlain = candidateClass.getDeclaredMethod("createPlain", List.class, metaClass, boolean.class, Collection.class);
+		createPlain.setAccessible(true);
+		Object candidate = createPlain.invoke(null, List.of(jar), metadata, false, List.<Object>of());
+		Method addMod = implClass.getDeclaredMethod("addMod", candidateClass);
+		addMod.setAccessible(true);
+		addMod.invoke(impl, candidate);
+		Object container = implClass.getMethod("getModContainer", String.class).invoke(impl, id);
+		container = ((java.util.Optional<?>) container).orElseThrow();
+
+		// 4. entrypoints (not "preLaunch": that one is running right now and belongs to the standalone jar)
+		var storageField = implClass.getDeclaredField("entrypointStorage");
+		storageField.setAccessible(true);
+		Object storage = storageField.get(impl);
+		var adaptersField = implClass.getDeclaredField("adapterMap");
+		adaptersField.setAccessible(true);
+		Object adapters = adaptersField.get(impl);
+		Class<?> containerClass = Class.forName("net.fabricmc.loader.impl.ModContainerImpl");
+		Class<?> entrypointMeta = Class.forName("net.fabricmc.loader.impl.metadata.EntrypointMetadata");
+		Method addEntrypoint = storage.getClass().getMethod("add", containerClass, String.class, entrypointMeta, Map.class);
+		Method keys = metaClass.getMethod("getEntrypointKeys");
+		Method entries = metaClass.getMethod("getEntrypoints", String.class);
+		int entrypoints = 0;
+		for (Object key : (Collection<?>) keys.invoke(metadata)) {
+			if ("preLaunch".equals(key)) {
+				continue;
+			}
+			for (Object meta : (Collection<?>) entries.invoke(metadata, key)) {
+				addEntrypoint.invoke(storage, container, key, meta, adapters);
+				entrypoints++;
+			}
+		}
+
+		// 5. Mixin configs
+		Object envType = FabricLoader.getInstance().getEnvironmentType();
+		Collection<?> configs = (Collection<?>) metaClass.getMethod("getMixinConfigs", envType.getClass()).invoke(metadata, envType);
+		Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins");
+		Method addConfiguration = mixins.getMethod("addConfiguration", String.class);
+		for (Object config : configs) {
+			addConfiguration.invoke(null, config);
+		}
+		decorate(mixins, configs, id);
+
+		log("Parz " + versionOf(jar) + " loaded (" + entrypoints + " entrypoint(s), " + configs.size() + " mixin config(s))");
+	}
+
+	/** Tells Mixin which mod a config belongs to (Fabric does this for the mods it finds itself). */
+	private static void decorate(Class<?> mixins, Collection<?> configs, String modId) {
+		try {
+			Class<?> util = Class.forName("org.spongepowered.asm.mixin.FabricUtil");
+			String keyModId = (String) util.getField("KEY_MOD_ID").get(null);
+			String keyCompat = (String) util.getField("KEY_COMPATIBILITY").get(null);
+			Object compat = util.getField("COMPATIBILITY_0_17_1").get(null);
+			Class<?> mixinConfig = Class.forName("org.spongepowered.asm.mixin.extensibility.IMixinConfig");
+			Method decorate = mixinConfig.getMethod("decorate", String.class, Object.class);
+			for (Object config : (Set<?>) mixins.getMethod("getConfigs").invoke(null)) {
+				String name = (String) config.getClass().getMethod("getName").invoke(config);
+				if (configs.contains(name)) {
+					Object inner = config.getClass().getMethod("getConfig").invoke(config);
+					decorate.invoke(inner, keyModId, modId);
+					decorate.invoke(inner, keyCompat, compat);
+				}
+			}
+		} catch (Throwable t) {
+			log("mixin configs registered without the extra mod info: " + t);
+		}
 	}
 
 	// ---- helpers ------------------------------------------------------------------------------------------------
 
-	private static void deleteOtherDownloads(Path modsDir, Path keep) {
-		Pattern download = Pattern.compile("^parz-\\d+(?:\\.\\d+)*(?:-mc[\\d.]+)?\\.jar\\.(?:new|part)$");
-		try (var files = Files.list(modsDir)) {
-			for (Path file : files.toList()) {
-				if (!file.equals(keep) && download.matcher(file.getFileName().toString()).matches()) {
-					try {
-						Files.deleteIfExists(file);
-					} catch (Exception ignored) {
-						// still in use by something else: leave it
-					}
-				}
-			}
-		} catch (Exception ignored) {
-			// not important
-		}
-	}
-
-	/** A real Parz jar of the given version (not a web error page, not another mod). */
-	private static boolean isParzJar(Path file, String version) {
+	/** A real Parz jar (not a web error page, not another mod). */
+	private static boolean isParzJar(Path file) {
 		try {
 			if (Files.size(file) < 1024) {
 				return false;
@@ -265,17 +271,33 @@ public final class ParzLoader implements PreLaunchEntrypoint {
 					return false;
 				}
 				String text = new String(zip.getInputStream(entry).readAllBytes(), StandardCharsets.UTF_8);
-				return text.matches("(?s).*\"id\"\\s*:\\s*\"" + PARZ_ID + "\".*");
+				return text.matches("(?s).*\"id\"\\s*:\\s*\"parz\".*");
 			}
 		} catch (Exception e) {
 			return false;
 		}
 	}
 
+	private static String sha256(Path file) throws Exception {
+		MessageDigest digest = MessageDigest.getInstance("SHA-256");
+		try (InputStream in = Files.newInputStream(file)) {
+			byte[] buffer = new byte[65536];
+			int n;
+			while ((n = in.read(buffer)) > 0) {
+				digest.update(buffer, 0, n);
+			}
+		}
+		StringBuilder hex = new StringBuilder();
+		for (byte b : digest.digest()) {
+			hex.append(String.format("%02x", b));
+		}
+		return hex.toString();
+	}
+
 	private static String get(String url) throws Exception {
-		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 		HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create(url))
-				.timeout(Duration.ofSeconds(20))
+				.timeout(Duration.ofSeconds(8))
 				.header("Accept", "application/vnd.github+json")
 				.header("User-Agent", "Parz-Loader")
 				.GET().build(), HttpResponse.BodyHandlers.ofString());
@@ -286,7 +308,7 @@ public final class ParzLoader implements PreLaunchEntrypoint {
 	}
 
 	private static void download(String url, Path target) throws Exception {
-		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
+		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8))
 				.followRedirects(HttpClient.Redirect.NORMAL).build();
 		HttpResponse<InputStream> response = http.send(HttpRequest.newBuilder(URI.create(url))
 				.timeout(Duration.ofMinutes(2))
