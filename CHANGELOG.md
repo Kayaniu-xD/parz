@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.209
+
+### Fixed
+- Custom Names above heads: the name now changes inside the name tag, so a score or an icon next to it (like the skull of a dead teammate) stays.
+- Custom Names also work in the tags of other named entities (armor stands like a dead teammate in a dungeon), not only in real player tags.
+
 ## 1.0.208
 
 ### New

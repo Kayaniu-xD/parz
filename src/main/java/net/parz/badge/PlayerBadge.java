@@ -90,6 +90,17 @@ public final class PlayerBadge {
 		return replaceNames(original, 1, false);
 	}
 
+	/**
+	 * A name tag over an entity (a player, or an armor stand with a name like a dead teammate in a dungeon): the name of a
+	 * Parz user in it is replaced and everything else of the tag (a level, a score, an icon) stays.
+	 */
+	public static Component applyInEntityName(Component original) {
+		if (original == null) {
+			return null;
+		}
+		return replaceNames(original, 1, false);
+	}
+
 	private record Match(int start, int end, String name) {
 	}
 
