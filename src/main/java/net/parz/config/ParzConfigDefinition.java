@@ -74,6 +74,12 @@ public final class ParzConfigDefinition {
 			"Your own names for mobs, like the Diana mobs: /pz mobname add Minos Inquisitor = Mini replaces the words in the name tag over the mob (health and level stay). &c style color codes work in the new name. Only on your screen.",
 			true);
 
+	public static final Toggle DEATH_MESSAGE = GENERAL.toggle(
+			"general.death_message",
+			"Death Message",
+			"When a mob kills you, the chat message \"You were killed by ...\" shows the mob under your mob name (/pz mobname). /pz deathmsg <text> replaces the whole message by your own text, {mob} stands for the mob and &c style color codes work, e.g. /pz deathmsg &c&lRIP &7- {mob} got you. /pz deathmsg off goes back to the normal message. Only on your screen.",
+			true);
+
 	public static final Toggle CUSTOM_NAMES = GENERAL.toggle(
 			"general.custom_names",
 			"Custom Names",

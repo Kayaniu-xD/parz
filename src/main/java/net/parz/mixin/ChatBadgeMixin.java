@@ -17,7 +17,7 @@ public abstract class ChatBadgeMixin {
 			at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private Component parz$names(Component message) {
 		try {
-			Component shown = PlayerBadge.applyInChat(message);
+			Component shown = net.parz.misc.DeathMessage.apply(PlayerBadge.applyInChat(message));
 			net.parz.chat.ChatCopy.remember(shown, message); // copying the message gives the real names
 			return shown;
 		} catch (RuntimeException e) {

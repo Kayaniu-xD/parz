@@ -157,7 +157,7 @@ public final class MobNames {
 	}
 
 	/** "&cRed &lbold" -> a text with colors and styles (a color code starts the colors again, like in Minecraft). */
-	static Component withColorCodes(String text) {
+	public static Component withColorCodes(String text) {
 		MutableComponent result = Component.literal("");
 		Style style = Style.EMPTY;
 		StringBuilder part = new StringBuilder();
@@ -179,6 +179,11 @@ public final class MobNames {
 			result.append(Component.literal(part.toString()).withStyle(style));
 		}
 		return result;
+	}
+
+	/** Like apply, for text that is not a name tag (the death message): the same rules. */
+	public static Component applyAlways(Component original) {
+		return apply(original);
 	}
 
 	/** The name tag of a mob with every old name replaced by the new one; the same object if nothing matches. */

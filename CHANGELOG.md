@@ -2,6 +2,12 @@
 
 What changed in each version of Parz, newest first. The text of a version is also the description of its GitHub release and of its post in the Discord channel #mod-updates. One line per point: GitHub and Discord show every line break.
 
+## 1.0.239
+
+### New
+- Death message: when a mob kills you, the chat message "You were killed by ..." now uses your mob names (/pz mobname), also the mob in it.
+- /pz deathmsg <text> replaces the whole death message by your own text ({mob} = the killer, &c style color codes work). /pz deathmsg off goes back to the normal message. Can be turned off in /pz > General > Death Message.
+
 ## 1.0.238
 
 ### Improved

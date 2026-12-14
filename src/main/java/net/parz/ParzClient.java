@@ -59,6 +59,7 @@ public class ParzClient implements ClientModInitializer {
 		net.parz.badge.BadgeConfig.load();
 		net.parz.badge.BadgePresets.load();
 		net.parz.misc.MobNames.load();
+		net.parz.misc.DeathMessage.load();
 		net.parz.armor.ArmorConfig.register();
 		net.parz.item.ItemLooks.load();
 		net.parz.badge.ModUsers.register();
@@ -96,6 +97,20 @@ public class ParzClient implements ClientModInitializer {
 								+ " lines are saved in config/parz/sven.txt"));
 						return 1;
 					})))
+					.then(ClientCommands.literal("deathmsg")
+							.then(ClientCommands.literal("off").executes(withKey(context -> {
+								net.parz.misc.DeathMessage.set("");
+								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] Death message: the normal message is shown again."));
+								return 1;
+							})))
+							.then(ClientCommands.argument("text", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(withKey(context -> {
+								String error = net.parz.misc.DeathMessage.set(com.mojang.brigadier.arguments.StringArgumentType.getString(context, "text"));
+								context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("[Parz] " + (error != null ? error
+										: "Death message set. When a mob kills you, you see: ")
+										).append(error != null ? net.minecraft.network.chat.Component.empty()
+										: net.parz.misc.MobNames.withColorCodes(net.parz.misc.DeathMessage.text().replace("{mob}", "Mob"))));
+								return error == null ? 1 : 0;
+							}))))
 					.then(ClientCommands.literal("mobname")
 							.then(ClientCommands.literal("add").then(ClientCommands.argument("rule", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(withKey(context -> {
 								String rule = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "rule");
