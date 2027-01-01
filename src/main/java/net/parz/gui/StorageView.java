@@ -44,6 +44,8 @@ import java.util.regex.Pattern;
 public final class StorageView {
 	private static final Pattern TITLE = Pattern.compile("^Storage$");
 	private static final Pattern PAGE_TITLE = Pattern.compile("^(Ender Chest \\(\\d+/\\d+\\)|.*\\(Slot #\\d+\\))$");
+	/** Other menus that also end with "(Slot #n)" but are no backpack: the Forge slot menu ("Select Process (Slot #1)"). */
+	private static final Pattern NOT_A_PAGE = Pattern.compile("^(Select Process|Forge|The Forge)\\b.*");
 	private static final Pattern FORMATTING = Pattern.compile("§.");
 	private static final Pattern TRAILING_NUMBER = Pattern.compile("(\\d+)\\s*$");
 
@@ -116,7 +118,7 @@ public final class StorageView {
 		if (TITLE.matcher(title).matches()) {
 			return 1;
 		}
-		return container.getMenu() instanceof ChestMenu && PAGE_TITLE.matcher(title).matches() ? 2 : 0;
+		return container.getMenu() instanceof ChestMenu && PAGE_TITLE.matcher(title).matches() && !NOT_A_PAGE.matcher(title).matches() ? 2 : 0;
 	}
 
 	// ======================================================================================

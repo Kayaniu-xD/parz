@@ -209,7 +209,7 @@ if (!mcVariant) {
 		return notes
 	}
 	def downloadNote = { String version ->
-		"**Download:** `parz-${version}-mc26.3.jar` for Minecraft 26.3.".toString()
+		"**Download:** `parz-${version}-mc26.2.jar` for Minecraft 26.2, `parz-${version}-mc26.3.jar` for Minecraft 26.3.".toString()
 	}
 
 	// ---- Discord: post a new release in #mod-updates ----------------------------------------
@@ -418,9 +418,9 @@ if (!mcVariant) {
 	// by a second Gradle run in variants/mc<minecraft>/ (a copy of src/ with another minecraft_version and
 	// Fabric API) and the jar is copied to releases/. Skipped when releases/ already has that jar for this
 	// version; a failing variant never fails the normal build.
-	// Minecraft 26.2 is no longer built (the main build is 26.3). To build another version again, add it here:
-	// [mc: '26.2', api: '0.155.2+26.2']
+	// The main build is Minecraft 26.3; Minecraft 26.2 is built as a variant. Add more versions here: [mc: '26.2', api: '...']
 	def mcVariants = [
+			[mc: '26.2', api: '0.161.0+26.2'],
 	]
 
 	tasks.register('buildMcVariants') {
