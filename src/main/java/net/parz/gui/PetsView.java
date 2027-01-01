@@ -125,11 +125,18 @@ public final class PetsView {
 			return false;
 		}
 		for (Entry entry : entries(container)) {
-			if (entry.pet()) {
+			// a real pet of the /pets menu says "Click to summon!" / "Click to despawn!". The pets menu of the Forge is also
+			// called "Pets" and has items with a level in their name, but those only say "Click to view!": it stays normal.
+			if (entry.pet() && isSummonable(entry.stack())) {
 				return true; // while the menu is still empty the normal menu is shown
 			}
 		}
 		return false;
+	}
+
+	private static boolean isSummonable(ItemStack stack) {
+		String lore = loreText(stack);
+		return lore.contains("click to summon") || lore.contains("click to despawn");
 	}
 
 	// ======================================================================================
